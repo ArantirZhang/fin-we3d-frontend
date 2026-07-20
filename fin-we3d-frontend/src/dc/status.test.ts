@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { ROLE_META } from "./contract";
 import type { Sample } from "./source";
-import { explainStatus, statusForSample, worstStatus } from "./status";
+import { explainStatus, formatReading, statusForSample, worstStatus } from "./status";
 
 const TH = ROLE_META.inletTemp.thresholds!;
 const NOW = 1_000_000;
@@ -162,26 +162,28 @@ describe("explainStatus — alarm/warn never lose severity", () => {
     expect(out).toBe("Inlet temp 33.4 °C — alarm");
   });
 
-  test("a non-numeric value in alarm still conveys severity", () => {
+  test("a non-numeric value in alarm still conveys severity, worded like formatReading", () => {
+    // Matches formatReading's On/Off wording — the drawer must not show "On"
+    // in the value cell and "true"/"false" in the sentence beneath it.
     const runStateSample: Sample = { value: false, ts: NOW, ok: true };
     const out = explainStatus("runState", runStateSample, undefined, "alarm", NOW);
-    expect(out).toBe("Run state false — alarm");
+    expect(out).toBe("Run state Off — alarm");
     expect(out).toContain("alarm");
   });
 
-  test("a non-numeric value in warn still conveys severity", () => {
+  test("a non-numeric value in warn still conveys severity, worded like formatReading", () => {
     const runStateSample: Sample = { value: true, ts: NOW, ok: true };
     const out = explainStatus("runState", runStateSample, undefined, "warn", NOW);
-    expect(out).toBe("Run state true — warn");
+    expect(out).toBe("Run state On — warn");
     expect(out).toContain("warn");
   });
 
   test("an empty-unit role renders value and severity with a single space, never a stray double space", () => {
-    // Unit absent (runState), value rendered (false), severity rendered
+    // Unit absent (runState), value rendered (Off), severity rendered
     // (alarm) — the exact shape a regressed unit/space join would break.
     const runStateSample: Sample = { value: false, ts: NOW, ok: true };
     const out = explainStatus("runState", runStateSample, undefined, "alarm", NOW);
-    expect(out).toBe("Run state false — alarm");
+    expect(out).toBe("Run state Off — alarm");
     expect(out).not.toContain("  ");
   });
 
@@ -191,6 +193,24 @@ describe("explainStatus — alarm/warn never lose severity", () => {
     expect(out).toBe("Run state — alarm");
     expect(out).not.toContain("  ");
     expect(out).not.toMatch(/—\s*$/);
+  });
+});
+
+describe("explainStatus — bool wording matches formatReading", () => {
+  test("ok words a bool as On, not the raw value, agreeing with formatReading", () => {
+    const runStateSample: Sample = { value: true, ts: NOW, ok: true };
+    const out = explainStatus("runState", runStateSample, undefined, "ok", NOW);
+    expect(out).toBe("Run state On");
+    expect(out).not.toContain("true");
+    expect(out).toContain(formatReading("runState", runStateSample, "ok", ""));
+  });
+
+  test("alarm words a bool as Off, not the raw value, agreeing with formatReading", () => {
+    const runStateSample: Sample = { value: false, ts: NOW, ok: true };
+    const out = explainStatus("runState", runStateSample, undefined, "alarm", NOW);
+    expect(out).toBe("Run state Off — alarm");
+    expect(out).not.toContain("false");
+    expect(out).toContain(formatReading("runState", runStateSample, "alarm", ""));
   });
 });
 

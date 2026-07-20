@@ -68,8 +68,18 @@ export function formatReading(
   if (!sample || sample.value === null || status === "unknown") return "—";
   const v = sample.value;
   if (typeof v === "number") return `${v} ${unit}`;
-  if (ROLE_META[role].type === "bool") return v ? "On" : "Off";
-  return String(v);
+  return wordNonNumeric(role, v);
+}
+
+//! Words a non-numeric reading — a `bool` role as On/Off, anything else
+//! (a string/enum point) as-is. Shared by `formatReading` and `explainStatus`
+//! so the value cell and the explanatory sentence beneath it never disagree
+//! about the same reading (a `bool` must not read "On" in one and "true" in
+//! the other). Numeric formatting is each caller's own concern — they differ
+//! in unit placement — so this only ever sees the non-numeric branch.
+function wordNonNumeric(role: PointRole, value: boolean | string): string {
+  if (ROLE_META[role].type === "bool") return value ? "On" : "Off";
+  return String(value);
 }
 
 //! Why this status, in words. A red dot does not tell an operator what to do.
@@ -133,13 +143,15 @@ export function explainStatus(
     // No specific bound can be named — the bound that would explain it is
     // missing, thresholds are absent, or the value isn't numeric. Still say
     // the value and the severity: an alarm must never read as ok.
-    const parts: string[] = [meta.label, typeof v === "number" ? `${v}${unit}` : String(v)];
+    const worded = typeof v === "number" ? `${v}${unit}` : `${wordNonNumeric(role, v)}${unit}`;
+    const parts: string[] = [meta.label, worded];
     parts.push(`— ${status}`);
     return parts.join(" ");
   }
 
-  if (thresholds?.warnLo !== undefined && thresholds.warnHi !== undefined) {
-    return `${meta.label} ${v}${unit} within ${thresholds.warnLo}–${thresholds.warnHi}${unit}`;
+  const worded = typeof v === "number" ? `${v}${unit}` : `${wordNonNumeric(role, v)}${unit}`;
+  if (typeof v === "number" && thresholds?.warnLo !== undefined && thresholds.warnHi !== undefined) {
+    return `${meta.label} ${worded} within ${thresholds.warnLo}–${thresholds.warnHi}${unit}`;
   }
-  return `${meta.label} ${v}${unit}`;
+  return `${meta.label} ${worded}`;
 }

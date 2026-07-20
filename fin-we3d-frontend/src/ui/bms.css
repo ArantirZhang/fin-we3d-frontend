@@ -176,6 +176,14 @@
   top: 28px;
   right: 308px;
   width: 300px;
+  /* Cap the drawer to the viewport (top offset mirrored as a bottom margin):
+     `.bms` is fixed/inset:0, so there is no page scroll to fall back on if a
+     multi-role equip grows the drawer past the fold. Flex column + `.eqdetail-
+     roles` as the sole flexing/scrolling child keeps the header and meta
+     block always fully visible. */
+  max-height: calc(100vh - 28px - 28px);
+  display: flex;
+  flex-direction: column;
   padding: 16px;
   background: var(--panel-bg);
   border: 1px solid var(--panel-line);
@@ -196,7 +204,7 @@
   .eqdetail { animation: none; }
 }
 
-.eqdetail-head { display: flex; align-items: center; gap: 9px; }
+.eqdetail-head { display: flex; align-items: center; gap: 9px; flex: none; }
 
 .eqdetail-id {
   flex: 1;
@@ -220,11 +228,32 @@
   padding: 12px 0;
   border-top: 1px solid var(--panel-line);
   border-bottom: 1px solid var(--panel-line);
+  flex: none;
 }
 .eqdetail-meta dt { color: rgba(234, 244, 244, 0.5); }
 .eqdetail-meta dd { margin: 0; }
 
-.eqdetail-roles { list-style: none; margin: 0; padding: 0; }
+/* The one scrolling region of the drawer — everything above it (head, meta)
+   is `flex: none` and stays put. `min-height: 0` overrides flexbox's default
+   `min-height: auto`, which would otherwise let this grow past the parent's
+   max-height instead of shrinking and scrolling. */
+.eqdetail-roles {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--hairline) transparent;
+}
+.eqdetail-roles::-webkit-scrollbar { width: 6px; }
+.eqdetail-roles::-webkit-scrollbar-track { background: transparent; }
+.eqdetail-roles::-webkit-scrollbar-thumb {
+  background: var(--hairline);
+  border-radius: 3px;
+}
+
 .eqdetail-role + .eqdetail-role { margin-top: 12px; }
 
 .eqdetail-rolehead { display: flex; align-items: center; gap: 9px; }
@@ -236,7 +265,7 @@
   line-height: 1.5;
 }
 
-.eqdetail-empty { color: rgba(234, 244, 244, 0.62); }
+.eqdetail-empty { color: rgba(234, 244, 244, 0.62); flex: none; }
 
 /* ---- hall navigator ---- */
 .hallnav {

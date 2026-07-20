@@ -117,7 +117,15 @@ export function BmsApp() {
         title="We3D scene"
         allow="fullscreen"
       />
-      <div className="bms-chrome">
+      {/* `pointer-events: none` (scoped to !.is-live in bms.css) blocks mouse
+          clicks during the pre-boot window, but a focused <button> still
+          fires a real click on Enter/Space regardless of an ancestor's
+          pointer-events, and pointer-events has no effect on tab order.
+          `inert` removes the whole subtree from the tab order and blocks
+          activation outright, so a keyboard user tabbing through the
+          invisible pre-boot chrome can't trigger a selection whose CAPI
+          write would silently no-op while React state still updates. */}
+      <div className="bms-chrome" inert={!live}>
         {(isSourceDown(counts) || messagingError) && (
           <div className="bms-alerts">
             {isSourceDown(counts) && (
@@ -132,16 +140,23 @@ export function BmsApp() {
             )}
           </div>
         )}
+        {/* `hall` and `selected` are deliberately independent pieces of
+            state, not a mutually-exclusive pair. `hall` means "this storey
+            is exploded" (a fact about FloorManager.floor); `selected` means
+            "this equipment's drawer is open" (a fact about UI selection).
+            Neither is a claim about where the camera points — the camera
+            just follows whichever selection happened most recently, same as
+            an operator would expect. Cross-clearing one from the other's
+            handler used to make the hall nav lie: selecting a rack inside
+            an exploded floor would flip the nav to "All" while the scene
+            stayed split open, because nothing here resets FloorManager.floor
+            to match. Do not reintroduce setHall(null)/setSelected(null)
+            cross-clears — both can be true at once. */}
         <HallNav
           halls={halls}
           selected={hall}
           onSelect={(id) => {
-            // A hall retargets the camera to its own lookEntity, which makes
-            // any previously selected rack's framing stale — drop it so the
-            // equipment list never shows a rack "selected" once the camera
-            // has moved on to a hall.
             setHall(id);
-            setSelected(null);
           }}
         />
         <EquipList
@@ -155,10 +170,6 @@ export function BmsApp() {
               const entity = equips.find((e) => e.equipId === id)?.entity;
               if (entity) {
                 focusEntity(entity);
-                // Symmetric with the hall case: a rack's camera focus makes
-                // the previously selected hall's framing stale, so the hall
-                // nav must not keep claiming a hall the camera has left.
-                setHall(null);
               }
               return id;
             });

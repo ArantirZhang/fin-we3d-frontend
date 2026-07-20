@@ -91,3 +91,68 @@ The CAPI bridge is fully functional (confirmed via the `3F-DC-Room` control), an
 ```
 MECHANISM: none
 ```
+
+## Follow-up: camera focus on rack markers
+
+**Date:** 2026-07-20 (same-day follow-up)
+**Goal:** the one remaining question from the probe above — since rack markers have a position but no mesh, can `cam_ob`'s `look` dtproperty still be pointed at one, i.e. does "click a rack in the list → camera flies to it" work?
+
+**Setup:** same dev server (`http://localhost:9902`, already running), fresh tab, scene took ~65–70s to reach `WE3D_CAPI.EntityGetChildren` ready (loading overlay reported "~70 MB" this run, slightly above the ~62 MB estimate).
+
+### 1. Bridge check
+
+`EntityProperties("cam_ob")` confirmed:
+
+```json
+[
+  { "name": "look", "value": "0" },
+  { "name": "yaw", "value": "cam_ob_yaw" },
+  { "name": "pitch", "value": "cam_ob_pitch" },
+  { "name": "pos", "value": "cam_ob_pos" },
+  { "name": "reset", "value": "cam_ob_default" }
+]
+```
+(full property list also included position/scale/rotation/zoom fields). `look` started at the authored placeholder `"0"`, as expected.
+
+### 2. Baseline screenshot
+
+Camera showed the whole Siemens building exterior from a static default angle.
+
+### 3. Known-good control — `look = "3F_POS_LOOK"`
+
+`EntitySetProperty("cam_ob", "look", "3F_POS_LOOK")`, waited ~3–6s. **Camera visibly moved** — building rendered larger/closer and at a slightly different angle than baseline, confirming the floor-navigator mechanism works in this session and the test setup is valid.
+
+### 4. The actual question — rack marker names in `look`
+
+Reset (`look = "0"`), then `EntitySetProperty("cam_ob", "look", "Servers#16F1")`. At the screenshot level this looked nearly identical to the `3F_POS_LOOK` shot (same building-exterior framing, same apparent angle) — visually inconclusive by itself. Dug into the numbers behind the frame:
+
+- `cam_ob_yaw`'s `position`/`rotation` properties turned out to be a red herring — identical across every target tested, not the thing that changes.
+- The property that actually moves is `cam_ob_pos`'s world **position** (the camera dolly), and it shifts by *exactly* the coordinate delta between the two look-targets' own positions. Concretely:
+  - `3F_POS_LOOK` own position: `Vec3(0,12,0)` → `cam_ob_pos` settled at `Vec3(-4.00065,34.202,87.6966)`
+  - `Servers#16F1` own position: `Vec3(0,0,-6.1875)` → `cam_ob_pos` settled at `Vec3(-4.00065,46.202,93.8841)`
+  - Delta in target Y/Z: `(-12,-6.1875)`; delta in resulting `cam_ob_pos` Y/Z: `(+12,+6.1875)` — an exact match (sign-flipped, i.e. the rig translates to preserve the same relative offset from the new target).
+  - Rotation (`cam_ob_yaw`/`cam_ob_pitch`) stayed bit-for-bit identical across all three targets tested — the rig pans/translates rather than re-aiming, which is why the two initial screenshots looked so similar: `3F_POS_LOOK` and `Servers#16F1` are close together in world space (12 units Y, 6.2 units Z apart) relative to the ~90-unit camera distance, so the resulting pan was small but real.
+
+### 5. Second, more distant rack — `Servers#C9CE`
+
+`Servers#C9CE` own position: `Vec3(7.1875,0,-6.1875)` — 7.19 units away from `Servers#16F1` in X only. Reset, set `look = "Servers#C9CE"`, waited, screenshotted.
+
+**This time the pan was visually obvious** — the building shifted noticeably right/left between the `Servers#16F1` and `Servers#C9CE` screenshots (e.g. the "ENTITIES" side panel content that was fully on-screen for one target got clipped off the right edge for the other). Numerically, `cam_ob_pos.x` moved from `-4.00065` (16F1) to `3.18685` (C9CE) — delta `7.1875`, exactly matching the target's X delta. This is a clean, reproducible confirmation that the rig tracks each marker's actual coordinates, not a single fixed spot.
+
+### 6. Floor-exploded case — `FloorManager.floor = "3"`
+
+Set `EntitySetProperty("FloorManager", "floor", "3")` first to explode the building and expose the 3F data-hall slice (rack rows with blue/teal lighting became visible in the cutaway). With the floor exploded, repeating the `Servers#16F1` → `Servers#C9CE` focus swap produced the **same kind of distinct, marker-specific pan** as in the non-exploded case — the data-hall slice visibly shifted left/right between the two screenshots, consistent with the same underlying mechanism. Focus behaves the same whether or not the floor is exploded; exploding just gives a more legible view to pan across.
+
+### 7. Console errors
+
+None. `read_console_messages` returned no matches for `error|Error|warn|fail` across the whole sequence.
+
+### Conclusion
+
+Writing a rack marker's **name** into `cam_ob.look` does move the camera, and it moves to a genuinely different, marker-specific position each time — verified both visually (screenshots pan left/right by an amount that scales with how far apart the two racks are) and numerically (`cam_ob_pos`'s world position shifts by exactly the coordinate delta between the two markers' own `position` values, for both X and Y/Z axes, in both the flat and floor-exploded views). This is the same `look`/spring-to-pivot mechanism the floor navigator already uses for its authored dummies (`3F_POS_LOOK`), just pointed at a different name — no special per-entity authoring is required for it to work, because the mechanism only needs the target's position, which rack markers do have even without a mesh.
+
+Caveat: because the camera stays far from the room (fit-to-target distance doesn't seem to change per rack — only the pivot/dolly position does), focusing two adjacent racks produces a *subtle* pan rather than a dramatic zoom-in; the effect only reads clearly on-screen once you compare racks that are several units apart (as `Servers#16F1` vs `Servers#C9CE` were). A "click a rack → fly to it" feature should likely pair the `look` write with a tighter `zoom`/distance adjustment (or an explicit floor-explode) to make the destination unambiguous to the user, rather than relying on `look` alone.
+
+```
+CAMERA_FOCUS: works
+```

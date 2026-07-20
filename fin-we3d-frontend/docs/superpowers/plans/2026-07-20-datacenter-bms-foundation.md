@@ -2479,6 +2479,23 @@ Expected: no type errors; all tests pass.
 
 ### Task 12: Scene selection coupling
 
+> **✅ PROBED 2026-07-20 — the two directions have different answers.**
+>
+> **UI → 3D (`focusEntity`) WORKS, per-rack.** Writing a rack marker name into
+> `cam_ob.look` moves the camera rig by exactly the coordinate delta between
+> the markers' own positions — verified numerically on `cam_ob_pos` and
+> visually with distinct pans for `Servers#16F1` vs `Servers#C9CE`, in both
+> flat and floor-exploded views. Rack markers have no mesh but they do have
+> positions, and that is all the camera needs. **Build this; it is the feature
+> that keeps the 3D view meaningful.**
+>
+> **3D → UI (`equip_click`) is expected to be dead.** Racks are transform-only
+> markers with no geometry (see Task 13's note), so there is nothing to click.
+> Build the handler anyway — it is ~10 lines, it is what a re-authored scene
+> would emit, and `equipIdForEntity` is needed regardless — but **do not treat
+> its silence as a bug**, and do not spend time debugging why no `equip_click`
+> arrives. Note the expectation in the verification step.
+
 **Files:**
 - Create: `src/scene/useSceneSelection.ts`
 - Modify: `src/bms/BmsApp.tsx`

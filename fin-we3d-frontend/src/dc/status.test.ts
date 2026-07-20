@@ -1,0 +1,112 @@
+import { describe, expect, test } from "bun:test";
+
+import { ROLE_META } from "./contract";
+import type { Sample } from "./source";
+import { explainStatus, statusForSample, worstStatus } from "./status";
+
+const TH = ROLE_META.inletTemp.thresholds!;
+const NOW = 1_000_000;
+const at = (value: number | null, ageMs = 0, ok = true): Sample => ({
+  value,
+  ts: NOW - ageMs,
+  ok,
+});
+
+describe("statusForSample — ASHRAE bands", () => {
+  test("inside the recommended envelope is ok, inclusive at both ends", () => {
+    expect(statusForSample(at(18), TH, NOW)).toBe("ok");
+    expect(statusForSample(at(22.5), TH, NOW)).toBe("ok");
+    expect(statusForSample(at(27), TH, NOW)).toBe("ok");
+  });
+
+  test("the allowable margins are warn, inclusive at the outer edges", () => {
+    expect(statusForSample(at(15), TH, NOW)).toBe("warn");
+    expect(statusForSample(at(17.9), TH, NOW)).toBe("warn");
+    expect(statusForSample(at(27.1), TH, NOW)).toBe("warn");
+    expect(statusForSample(at(32), TH, NOW)).toBe("warn");
+  });
+
+  test("outside allowable is alarm", () => {
+    expect(statusForSample(at(14.9), TH, NOW)).toBe("alarm");
+    expect(statusForSample(at(32.1), TH, NOW)).toBe("alarm");
+  });
+});
+
+describe("statusForSample — non-value states", () => {
+  test("no sample at all is unknown", () => {
+    expect(statusForSample(undefined, TH, NOW)).toBe("unknown");
+  });
+
+  test("a null value is unknown", () => {
+    expect(statusForSample(at(null), TH, NOW)).toBe("unknown");
+  });
+
+  test("a read error is stale, never a value", () => {
+    expect(statusForSample(at(22, 0, false), TH, NOW)).toBe("stale");
+  });
+
+  test("stale exactly at the boundary, fresh just inside it", () => {
+    expect(statusForSample(at(22, 4_999), TH, NOW)).toBe("ok");
+    expect(statusForSample(at(22, 5_000), TH, NOW)).toBe("stale");
+  });
+
+  test("staleness outranks the value — a stale alarm reads stale", () => {
+    expect(statusForSample(at(40, 9_000), TH, NOW)).toBe("stale");
+  });
+
+  test("with no thresholds a fresh value is ok", () => {
+    expect(statusForSample(at(999), undefined, NOW)).toBe("ok");
+  });
+});
+
+describe("worstStatus", () => {
+  test("ranks alarm > warn > stale > unknown > ok", () => {
+    expect(worstStatus(["ok", "warn", "alarm", "stale"])).toBe("alarm");
+    expect(worstStatus(["ok", "stale", "warn"])).toBe("warn");
+    expect(worstStatus(["ok", "unknown", "stale"])).toBe("stale");
+    expect(worstStatus(["ok", "unknown"])).toBe("unknown");
+    expect(worstStatus(["ok", "ok"])).toBe("ok");
+  });
+
+  test("an empty list is unknown — nothing bound means nothing known", () => {
+    expect(worstStatus([])).toBe("unknown");
+  });
+});
+
+describe("explainStatus", () => {
+  test("names the breached bound for an alarm", () => {
+    expect(explainStatus("inletTemp", at(33.4), TH, "alarm", NOW)).toBe(
+      "Inlet temp 33.4 °C above 32 °C alarm limit",
+    );
+  });
+
+  test("names the breached bound for a low alarm", () => {
+    expect(explainStatus("inletTemp", at(12), TH, "alarm", NOW)).toBe(
+      "Inlet temp 12 °C below 15 °C alarm limit",
+    );
+  });
+
+  test("names the breached bound for a warning", () => {
+    expect(explainStatus("inletTemp", at(29), TH, "warn", NOW)).toBe(
+      "Inlet temp 29 °C above 27 °C recommended limit",
+    );
+  });
+
+  test("reports the age of a stale reading", () => {
+    expect(explainStatus("inletTemp", at(22, 12_000), TH, "stale", NOW)).toBe(
+      "Inlet temp last updated 12 s ago",
+    );
+  });
+
+  test("says unbound rather than anything about a value", () => {
+    expect(explainStatus("inletTemp", undefined, TH, "unknown", NOW)).toBe(
+      "Inlet temp is not bound to a point",
+    );
+  });
+
+  test("states the healthy value when ok", () => {
+    expect(explainStatus("inletTemp", at(22.5), TH, "ok", NOW)).toBe(
+      "Inlet temp 22.5 °C within 18–27 °C",
+    );
+  });
+});

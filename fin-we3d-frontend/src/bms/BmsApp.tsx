@@ -7,6 +7,7 @@ import { buildModel, refsOf, type Equip } from "../dc/model";
 import { createMockSource } from "../dc/source-mock";
 import { createSampleStore, type SampleStore } from "../dc/store";
 import { BootVeil } from "../ui/BootVeil";
+import { EquipDetail } from "../ui/EquipDetail";
 import { EquipList } from "../ui/EquipList";
 import { Rollup } from "../ui/Rollup";
 import { WE3D_FRAME_ID } from "../we3d/capi";
@@ -127,6 +128,14 @@ export function BmsApp() {
           selected={selected}
           onSelect={(id) => setSelected((cur) => (cur === id ? null : id))}
         />
+        {selected && equips.some((e) => e.equipId === selected) && (
+          <EquipDetail
+            equip={equips.find((e) => e.equipId === selected)!}
+            samples={samples}
+            now={now}
+            onClose={() => setSelected(null)}
+          />
+        )}
         <Rollup counts={counts} />
       </div>
       <BootVeil slow={slow} kicker="Datacenter" title="BMS" />

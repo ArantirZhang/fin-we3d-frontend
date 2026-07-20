@@ -317,6 +317,8 @@ Carried into the packaging and FIN specs, not resolved here:
 
 ## Notes
 
-Neither this repo nor `fin-we3d-module` is a git repository, so plan
-"commit" steps become "checkpoint" steps: run the stated verification and
-record the result.
+Version control was initialised at the `siemens-event` level on 2026-07-20,
+covering both `fin-we3d-frontend` and `fin-we3d-module`. The We3D release
+package (`engine/`, `player/`), the exported scene (`assets/*.vpk`) and the
+FIN database dump are gitignored as regenerable; restore steps are in
+`WEB-README.md`. This work happens on `feat/datacenter-bms-foundation`.

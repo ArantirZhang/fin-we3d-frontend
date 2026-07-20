@@ -10,8 +10,9 @@
 
 ## Global Constraints
 
-- Repo root: `/Users/arantir/workspace/projects/siemens-event/fin-we3d-frontend`. All paths below are relative to it.
-- **This is not a git repository.** Every "Checkpoint" step replaces a commit: run the stated verification and record the result. Do not run `git` commands.
+- Working dir: `/Users/arantir/workspace/projects/siemens-event/fin-we3d-frontend`. All paths below are relative to it.
+- **Git root is the parent**, `/Users/arantir/workspace/projects/siemens-event` (initialised 2026-07-20). Work happens on branch `feat/datacenter-bms-foundation`.
+- Every "Checkpoint" step means: run the stated verification, confirm it passes, **then commit**. Stage only the files that task lists. Use a conventional-commit subject, e.g. `feat(bms): add domain contract` / `test(bms): …` / `docs(bms): …`. Never commit with failing tests or type errors.
 - `bunx tsc --noEmit` must pass at the end of every task.
 - `bun test` must pass at the end of every task.
 - `verbatimModuleSyntax` is on: **type-only imports must use `import type`**.

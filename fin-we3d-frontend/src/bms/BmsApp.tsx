@@ -7,6 +7,7 @@ import { RACK_FIXTURE } from "../dc/fixture-racks";
 import { buildModel, refsOf, type Equip } from "../dc/model";
 import { createMockSource } from "../dc/source-mock";
 import { createSampleStore, type SampleStore } from "../dc/store";
+import { useEntityStatusTint } from "../scene/useEntityStatusTint";
 import { focusEntity, useSceneSelection } from "../scene/useSceneSelection";
 import { BootVeil } from "../ui/BootVeil";
 import { EquipDetail } from "../ui/EquipDetail";
@@ -102,6 +103,8 @@ export function BmsApp() {
     store ? store.subscribe : EMPTY_SUBSCRIBE,
     store ? store.getSnapshot : () => EMPTY,
   );
+
+  useEntityStatusTint({ equips, samples, now, live });
 
   const counts = countByStatus(equips.map((e) => equipStatus(e, samples, now).status));
 

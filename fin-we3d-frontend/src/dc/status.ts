@@ -51,18 +51,44 @@ export function worstStatus(list: Status[]): Status {
   return list.reduce((a, b) => (STATUS_SEVERITY[b] > STATUS_SEVERITY[a] ? b : a));
 }
 
+//! Formats a bound point's raw reading for a value cell — the short text
+//! beside a status glyph, not the explanatory sentence. Honest for
+//! non-numeric values: a `bool`-typed role reads as On/Off, any other
+//! non-numeric value (a string/enum point) renders as-is. "—" is reserved
+//! for genuinely absent data — no sample, a `null` value, or
+//! `status === "unknown"` — never for a value that merely isn't a number, or
+//! this project's governing rule (missing data must never look like good
+//! data) inverts itself.
+export function formatReading(
+  role: PointRole,
+  sample: Sample | undefined,
+  status: Status,
+  unit: string,
+): string {
+  if (!sample || sample.value === null || status === "unknown") return "—";
+  const v = sample.value;
+  if (typeof v === "number") return `${v} ${unit}`;
+  if (ROLE_META[role].type === "bool") return v ? "On" : "Off";
+  return String(v);
+}
+
 //! Why this status, in words. A red dot does not tell an operator what to do.
 //! `now` is a parameter rather than a Date.now() call so the sentence is
-//! deterministic and testable.
+//! deterministic and testable. `unit`, when supplied, overrides the role's
+//! default unit — a point's unit can be overridden per-binding in config
+//! (see model.ts), and the sentence must not disagree with whatever unit the
+//! caller is already showing next to the value.
 export function explainStatus(
   role: PointRole,
   sample: Sample | undefined,
   thresholds: Thresholds | undefined,
   status: Status,
   now: number,
+  unitOverride?: string,
 ): string {
   const meta = ROLE_META[role];
-  const unit = meta.unit ? ` ${meta.unit}` : "";
+  const roleUnit = unitOverride ?? meta.unit;
+  const unit = roleUnit ? ` ${roleUnit}` : "";
   const isAlarmOrWarn = status === "alarm" || status === "warn";
 
   if (status === "unknown") return `${meta.label} is not bound to a point`;

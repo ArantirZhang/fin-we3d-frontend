@@ -1,5 +1,6 @@
 import { equipStatus } from "../dc/equip-status";
 import type { Equip } from "../dc/model";
+import { formatReading } from "../dc/status";
 import type { SampleMap } from "../dc/store";
 import { StatusGlyph } from "./StatusGlyph";
 
@@ -25,10 +26,9 @@ export function EquipList({
       <ul className="eqlist-rows">
         {equips.map((e) => {
           const { status, primary } = equipStatus(e, samples, now);
-          const reading =
-            primary?.sample && typeof primary.sample.value === "number" && primary.status !== "unknown"
-              ? `${primary.sample.value} ${primary.unit}`
-              : "—";
+          const reading = primary
+            ? formatReading(primary.role, primary.sample, primary.status, primary.unit)
+            : "—";
           return (
             <li key={e.equipId}>
               <button

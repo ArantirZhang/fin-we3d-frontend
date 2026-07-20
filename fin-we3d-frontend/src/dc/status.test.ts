@@ -194,6 +194,18 @@ describe("explainStatus — alarm/warn never lose severity", () => {
   });
 });
 
+describe("explainStatus — unit override", () => {
+  test("an overriding unit is used in the sentence instead of the role default", () => {
+    const out = explainStatus("inletTemp", at(22.5), TH, "ok", NOW, "K");
+    expect(out).toBe("Inlet temp 22.5 K within 18–27 K");
+  });
+
+  test("without an override the role's default unit is used, unchanged", () => {
+    const out = explainStatus("inletTemp", at(22.5), TH, "ok", NOW);
+    expect(out).toBe("Inlet temp 22.5 °C within 18–27 °C");
+  });
+});
+
 describe("explainStatus — no usable value handled once, up front", () => {
   test("ok with no sample states there is no reading, never a fabricated value", () => {
     const out = explainStatus("inletTemp", undefined, TH, "ok", NOW);

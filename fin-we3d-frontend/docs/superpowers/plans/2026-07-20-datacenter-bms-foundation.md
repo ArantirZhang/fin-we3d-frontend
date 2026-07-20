@@ -2805,8 +2805,23 @@ What they pin is the requirement most easily broken by a later well-meaning
 refactor: **status is never conveyed by colour alone.**
 
 **Files:**
-- Create: `happydom.ts`, `bunfig.toml`, `src/ui/EquipList.test.tsx`, `src/ui/EquipDetail.test.tsx`
+- Create: `happydom.ts`, `src/ui/EquipList.test.tsx`, `src/ui/EquipDetail.test.tsx`
+- **Modify (do NOT create — they already exist):** `bunfig.toml`, `test-setup.ts`
 - Modify: `package.json` (devDependencies)
+
+> **⚠️ `bunfig.toml` and `test-setup.ts` already exist.** Task 7 added them to
+> polyfill `localStorage` for `config-local.test.ts`; `bunfig.toml` currently
+> reads `preload = ["./test-setup.ts"]`. Overwriting it breaks Task 7's tests.
+>
+> Happy-dom supplies a real `localStorage`, so the hand-rolled polyfill becomes
+> redundant once it registers — and the existing polyfill is subtly wrong
+> anyway (`length` is hardcoded to `0` and never tracks the store). Register
+> happy-dom **inside `test-setup.ts`, before the polyfill's
+> `typeof localStorage === "undefined"` guard**, and delete the polyfill body,
+> leaving `bunfig.toml`'s single preload entry pointing at `test-setup.ts`.
+> Then confirm `bun test src/dc/config-local.test.ts` still passes — those
+> tests exercise `localStorage` round-tripping and corrupt-JSON fallback, so
+> they are the check that the swap actually worked.
 
 **Interfaces:**
 - Consumes: `EquipList` (Task 9), `EquipDetail` (Task 10).

@@ -66,3 +66,99 @@
 
 .bms-crash strong { color: var(--st-alarm); font-size: 14px; }
 .bms-crash code { color: rgba(234, 244, 244, 0.6); }
+
+/* ---- status glyphs ---- */
+.sg { font-size: 11px; line-height: 1; }
+.sg-ok { color: var(--st-ok); }
+.sg-warn { color: var(--st-warn); }
+.sg-stale { color: var(--st-stale); }
+.sg-unknown { color: var(--st-unknown-line); }
+.sg-alarm { color: var(--st-alarm); animation: sg-pulse 1.2s ease-in-out infinite; }
+
+/* Alarm is the only thing on screen permitted to move. */
+@keyframes sg-pulse { 50% { opacity: 0.35; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .sg-alarm { animation: none; }
+}
+
+/* ---- equipment list ---- */
+.eqlist {
+  position: absolute;
+  top: 28px;
+  right: 32px;
+  width: 260px;
+  padding: 14px;
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-line);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.eqlist-label,
+.rollup-label {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: rgba(234, 244, 244, 0.5);
+}
+
+.eqlist-rows { list-style: none; margin: 10px 0 0; padding: 0; }
+
+.eqrow {
+  display: grid;
+  grid-template-columns: 16px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 6px;
+  border: 0;
+  border-left: 2px solid transparent;
+  background: none;
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.eqrow:hover { background: rgba(234, 244, 244, 0.06); }
+.eqrow.is-selected { border-left-color: var(--petrol); background: rgba(0, 160, 160, 0.16); }
+.eqrow-value { color: rgba(234, 244, 244, 0.7); }
+
+/* ---- roll-up ---- */
+.rollup {
+  position: absolute;
+  left: 32px;
+  bottom: 26px;
+  display: flex;
+  gap: 18px;
+  align-items: center;
+}
+
+.rollup-item { display: flex; align-items: center; gap: 6px; }
+
+.rollup-n {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--ink);
+}
+
+/* ---- source-down banner ---- */
+.srcdown {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  padding: 9px 32px;
+  background: rgba(255, 77, 77, 0.16);
+  border-bottom: 1px solid var(--st-alarm);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  text-align: center;
+}

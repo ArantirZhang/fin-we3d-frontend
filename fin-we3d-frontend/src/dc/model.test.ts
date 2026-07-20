@@ -232,6 +232,69 @@ describe("buildModel", () => {
     expect(diagnostics.some((d) => d.code === "disabled-bounds")).toBe(false);
   });
 
+  // --- Finding 7: string fields (entity, ref, unit, hall) are not type-checked -
+
+  test("drops an entry whose entity is an object, not a string, keeping the rest", () => {
+    const config = cfg([
+      { ...rack("rack-01", "Servers"), entity: { nested: true } as never },
+      rack("rack-02", "Servers#16F1"),
+    ]);
+    const { equips, diagnostics } = buildModel(config);
+    expect(equips.map((e) => e.equipId)).toEqual(["rack-02"]);
+    expect(typeof equips[0].entity).toBe("string");
+    expect(diagnostics[0].code).toBe("empty-entity");
+  });
+
+  test("drops an entry whose entity is a number, not a string, keeping the rest", () => {
+    const config = cfg([
+      { ...rack("rack-01", "Servers"), entity: 42 as never },
+      rack("rack-02", "Servers#16F1"),
+    ]);
+    const { equips, diagnostics } = buildModel(config);
+    expect(equips.map((e) => e.equipId)).toEqual(["rack-02"]);
+    expect(typeof equips[0].entity).toBe("string");
+    expect(diagnostics[0].code).toBe("empty-entity");
+  });
+
+  test("drops a point whose ref is a number, not a string, keeping the equip and other points", () => {
+    const config = cfg([
+      {
+        ...rack("rack-01", "Servers"),
+        points: [
+          { name: "inletTemp", ref: 12345 as never },
+          { name: "outletTemp", ref: "@valid" },
+        ],
+      },
+    ]);
+    const { equips, diagnostics } = buildModel(config);
+    expect(equips).toHaveLength(1);
+    expect(equips[0].points.map((p) => p.role)).toEqual(["outletTemp"]);
+    expect(typeof equips[0].points[0].ref).toBe("string");
+    expect(diagnostics.some((d) => d.code === "invalid-ref")).toBe(true);
+  });
+
+  test("falls back to the role default unit when the supplied unit is not a string", () => {
+    const config = cfg([
+      {
+        ...rack("rack-01", "Servers"),
+        points: [{ name: "inletTemp", ref: "@a", unit: 999 as never }],
+      },
+    ]);
+    const { equips, diagnostics } = buildModel(config);
+    expect(equips[0].points[0].unit).toBe("°C");
+    expect(typeof equips[0].points[0].unit).toBe("string");
+    expect(diagnostics.some((d) => d.code === "invalid-unit")).toBe(true);
+  });
+
+  test("drops a non-string hall but keeps the equip in the model", () => {
+    const config = cfg([{ ...rack("rack-01", "Servers"), hall: 42 as never }]);
+    const { equips, diagnostics } = buildModel(config);
+    expect(equips).toHaveLength(1);
+    expect(equips.map((e) => e.equipId)).toEqual(["rack-01"]);
+    expect(equips[0].hall).toBeUndefined();
+    expect(diagnostics.some((d) => d.code === "invalid-hall")).toBe(true);
+  });
+
   // --- Property-style: the actual contract is "never throws" -------------------
 
   const malformedInputs: Array<[string, unknown]> = [

@@ -28,6 +28,9 @@ export type DiagnosticCode =
   | "unknown-kind"
   | "empty-entity"
   | "unknown-role"
+  | "invalid-ref"
+  | "invalid-unit"
+  | "invalid-hall"
   | "missing-required-role"
   | "disabled-bounds";
 
@@ -61,9 +64,13 @@ function definedBounds(t: Thresholds): (keyof Thresholds)[] {
   return BOUND_ORDER.filter((k) => t[k] !== undefined);
 }
 
-//! Build the equipment model from configuration. Never throws: every shape
-//! problem — from the whole config down to a single point entry — becomes a
-//! Diagnostic and processing continues with whatever is left.
+//! Build the equipment model from configuration. Never throws for any
+//! configuration obtained by parsing JSON — any shape, any nesting, any
+//! malformed field (missing, wrong-typed, or structurally broken) becomes a
+//! Diagnostic and processing continues with whatever is left. This does not
+//! cover configs with throwing property accessors or exotic
+//! Symbol.toPrimitive/toString coercion on their fields — those cannot arise
+//! from JSON.parse and are out of scope.
 export function buildModel(config: DcConfig): { equips: Equip[]; diagnostics: Diagnostic[] } {
   const equips: Equip[] = [];
   const diagnostics: Diagnostic[] = [];
@@ -118,7 +125,7 @@ export function buildModel(config: DcConfig): { equips: Equip[]; diagnostics: Di
       });
       return;
     }
-    if (!entry.entity) {
+    if (typeof entry.entity !== "string" || entry.entity.length === 0) {
       diagnostics.push({
         code: "empty-entity",
         equipId: entry.equipId,
@@ -173,7 +180,30 @@ function toEquip(
         });
         return;
       }
-      points.push({ role: p.name, ref: p.ref, unit: p.unit ?? ROLE_META[p.name].unit });
+      if (typeof p.ref !== "string" || p.ref.length === 0) {
+        diagnostics.push({
+          code: "invalid-ref",
+          equipId: entry.equipId,
+          index,
+          message: `"${entry.equipId}" point "${p.name}" has a non-string ref — point skipped`,
+        });
+        return;
+      }
+      let unit: string;
+      if (p.unit === undefined) {
+        unit = ROLE_META[p.name].unit;
+      } else if (typeof p.unit !== "string") {
+        diagnostics.push({
+          code: "invalid-unit",
+          equipId: entry.equipId,
+          index,
+          message: `"${entry.equipId}" point "${p.name}" has a non-string unit — using the role default "${ROLE_META[p.name].unit}"`,
+        });
+        unit = ROLE_META[p.name].unit;
+      } else {
+        unit = p.unit;
+      }
+      points.push({ role: p.name, ref: p.ref, unit });
     });
   }
 
@@ -215,11 +245,26 @@ function toEquip(
     }
   }
 
+  let hall: string | undefined;
+  if (entry.hall === undefined) {
+    hall = undefined;
+  } else if (typeof entry.hall !== "string") {
+    diagnostics.push({
+      code: "invalid-hall",
+      equipId: entry.equipId,
+      index,
+      message: `"${entry.equipId}" has a non-string hall — dropped`,
+    });
+    hall = undefined;
+  } else {
+    hall = entry.hall;
+  }
+
   return {
     equipId: entry.equipId,
     kind,
     entity: entry.entity,
-    hall: entry.hall,
+    hall,
     points,
     thresholds,
   };

@@ -13,6 +13,7 @@ import { WE3D_FRAME_ID } from "../we3d/capi";
 
 const SCENE_URL = "/niLang/We3D_ra.html?vlk.airflow.gpu=1&OpenFile=/Siemens_138.vpk";
 const EMPTY: ReadonlyMap<string, never> = new Map<string, never>();
+const EMPTY_SUBSCRIBE = () => () => {};
 
 export function BmsApp() {
   const [live, setLive] = useState(false);
@@ -20,10 +21,18 @@ export function BmsApp() {
   const [equips, setEquips] = useState<Equip[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const [messagingError, setMessagingError] = useState<string | null>(null);
 
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
-      if (e.data?.cmd === "onstartup") setLive(true);
+      const frame = document.getElementById(WE3D_FRAME_ID) as HTMLIFrameElement | null;
+      if (frame && e.source !== frame.contentWindow) return;
+      try {
+        if (e.data?.cmd === "onstartup") setLive(true);
+      } catch (error) {
+        console.error("[bms] scene message handling failed:", error);
+        setMessagingError(error instanceof Error ? error.message : String(error));
+      }
     };
     window.addEventListener("message", onMessage);
     const slowTimer = setTimeout(() => setSlow(true), 30_000);
@@ -57,7 +66,7 @@ export function BmsApp() {
   useEffect(() => () => store?.stop(), [store]);
 
   const samples = useSyncExternalStore(
-    store ? store.subscribe : () => () => {},
+    store ? store.subscribe : EMPTY_SUBSCRIBE,
     store ? store.getSnapshot : () => EMPTY,
   );
 
@@ -73,9 +82,18 @@ export function BmsApp() {
         allow="fullscreen"
       />
       <div className="bms-chrome">
-        {isSourceDown(counts) && (
-          <div className="srcdown" role="alert">
-            Data source unavailable — all readings stale
+        {(isSourceDown(counts) || messagingError) && (
+          <div className="bms-alerts">
+            {isSourceDown(counts) && (
+              <div className="srcdown" role="alert">
+                Data source unavailable — all readings stale
+              </div>
+            )}
+            {messagingError && (
+              <div className="msgerr" role="alert">
+                Scene messaging failed — selection from the 3D view is unavailable
+              </div>
+            )}
           </div>
         )}
         <EquipList
@@ -87,7 +105,7 @@ export function BmsApp() {
         />
         <Rollup counts={counts} />
       </div>
-      {!live && <BootVeil slow={slow} kicker="Datacenter" title="BMS" />}
+      <BootVeil slow={slow} kicker="Datacenter" title="BMS" />
     </div>
   );
 }

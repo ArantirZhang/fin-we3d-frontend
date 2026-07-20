@@ -2624,7 +2624,28 @@ Expected: no type errors; all tests pass. Record whether `equip_click` fired.
 
 ### Task 13: Scene status tint
 
-**Branches on Task 1's recorded `MECHANISM:` line.** If it was `MECHANISM: none`, implement Step 3 only (the no-op path) and stop — the operator view ships with UI-only status, exactly as the spec allows.
+> **✅ RESOLVED 2026-07-20 — `MECHANISM: none`. Implement Step 3 only (the
+> no-op path), then stop. Do not go hunting for a hook; there isn't one.**
+>
+> The browser probe found the cause, and it is not a missing property. The 8
+> rack entities (`Servers`, `Servers#16F1`, …) are **transform-only logical
+> markers with no mesh of their own** — the visible rack geometry is baked into
+> the room's single `3F-DC-Room` mesh. Evidence: `EntitySetEnabled` on a rack
+> correctly flipped its internal `enabled` flag (confirmed via
+> `EntityChildren`) yet changed nothing on screen, while disabling
+> `3F-DC-Room` visibly hid the entire room. The bridge, entity-name resolution
+> and render pipeline all work — there is simply no per-rack geometry to
+> affect. Neither `style` (tried `"alarm"`, `"warn"`, `"ok"`, `"1"`, `"0"`, a
+> `Vec4` colour) nor `EntitySendMessage(MSG.CustomN, …)` for N = 0…7 produced
+> any visible change. No console errors throughout.
+>
+> **So no mechanism can show per-rack status in the 3D view as the scene is
+> currently authored.** Enabling it later is Vlk scene work — splitting the
+> baked room mesh into per-rack entities — not frontend work. This task is
+> still built (the pure `tintCommands` function and its tests), so that when
+> the scene gains per-rack geometry, switching it on is a one-line change to
+> the `MECHANISM` constant. Full evidence:
+> `docs/superpowers/notes/2026-07-20-scene-tint-probe.md`.
 
 **Files:**
 - Create: `src/scene/useEntityStatusTint.ts`

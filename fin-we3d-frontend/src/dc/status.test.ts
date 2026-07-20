@@ -37,12 +37,29 @@ describe("statusForSample — non-value states", () => {
     expect(statusForSample(undefined, TH, NOW)).toBe("unknown");
   });
 
-  test("a null value is unknown", () => {
-    expect(statusForSample(at(null), TH, NOW)).toBe("unknown");
+  // CHANGED: previously asserted "unknown". A null value on a *successful*
+  // read (`ok: true`, the default `at()` gives here) is routine for a bound
+  // Haystack point with no current `curVal` — the binding is fine, there's
+  // just no reading. That is a `stale`-shaped gap, not a configuration gap,
+  // so it must not read as "unbound". This test pinned the bug described in
+  // finding 1: statusForSample checked `value === null` before `ok`, which
+  // also meant a *failed* read carrying a null value (source.ts's own
+  // documented encoding of a read error) was misclassified as `unknown`,
+  // silencing the outage banner. See "a read error with a null value" below.
+  test("a null value with a successful read is stale, not unknown", () => {
+    expect(statusForSample(at(null), TH, NOW)).toBe("stale");
   });
 
   test("a read error is stale, never a value", () => {
     expect(statusForSample(at(22, 0, false), TH, NOW)).toBe("stale");
+  });
+
+  // This is the exact shape source.ts documents for a read error
+  // (`ok: false` with a null value) and the crux of finding 1: a failed
+  // read must be classified by its failure, not by the null value it
+  // happens to carry.
+  test("a read error with a null value is stale, not unknown", () => {
+    expect(statusForSample(at(null, 0, false), TH, NOW)).toBe("stale");
   });
 
   test("stale exactly at the boundary, fresh just inside it", () => {
@@ -65,6 +82,30 @@ describe("statusForSample — non-value states", () => {
     // The defined high side still works normally.
     expect(statusForSample(at(33), hiOnly, NOW)).toBe("alarm");
     expect(statusForSample(at(29), hiOnly, NOW)).toBe("warn");
+  });
+});
+
+describe("statusForSample — non-finite numbers", () => {
+  // NaN does not survive JSON.parse, but it's the ordinary result of
+  // Number(badString), a unit conversion, or a Haystack `na` coerced
+  // numerically — all on the path a FIN-backed source will take. Every
+  // threshold comparison against NaN/Infinity is `false`, so left unguarded
+  // it falls through all four bounds to `ok` — a petrol "ok" dot for a
+  // reading that isn't one.
+  test("NaN is stale, not ok", () => {
+    expect(statusForSample(at(NaN), TH, NOW)).toBe("stale");
+  });
+
+  test("+Infinity is stale, not an alarm or ok", () => {
+    expect(statusForSample(at(Infinity), TH, NOW)).toBe("stale");
+  });
+
+  test("-Infinity is stale, not an alarm or ok", () => {
+    expect(statusForSample(at(-Infinity), TH, NOW)).toBe("stale");
+  });
+
+  test("a finite value right at a threshold is unaffected by the guard", () => {
+    expect(statusForSample(at(22), TH, NOW)).toBe("ok");
   });
 });
 
@@ -139,6 +180,17 @@ describe("explainStatus — stale, distinguishing why", () => {
     expect(explainStatus("inletTemp", at(22, 12_000), TH, "stale", NOW)).toBe(
       "Inlet temp last updated 12 s ago",
     );
+  });
+
+  // The exact shape source.ts documents for a read error: `ok: false` with
+  // a null value. The failed-read branch must be reached before the
+  // null-value branch, so this says the read failed rather than a
+  // generic "no reading" — the same ordering bug as statusForSample, and
+  // the sentence this finding is really about.
+  test("a failed read with a null value explains the failure, not a generic 'no reading'", () => {
+    const out = explainStatus("inletTemp", at(null, 0, false), TH, "stale", NOW);
+    expect(out).toBe("Inlet temp last read failed");
+    expect(out).not.toBe("Inlet temp has no reading");
   });
 });
 
@@ -273,5 +325,51 @@ describe("explainStatus — no usable value handled once, up front", () => {
     expect(out).not.toContain("recommended limit");
     expect(out).toContain("warn");
     expect(out).toBe("Inlet temp last read failed — warn");
+  });
+});
+
+describe("explainStatus — non-finite numbers never render as a value", () => {
+  // NaN/Infinity are folded into the same "no usable value" case as a null
+  // value: the binding is fine, there just isn't a trustworthy reading.
+  test("NaN reads as no reading, not as a fabricated 'within' sentence", () => {
+    const out = explainStatus("inletTemp", at(NaN), TH, "ok", NOW);
+    expect(out).toBe("Inlet temp has no reading");
+    expect(out).not.toContain("NaN");
+    expect(out).not.toContain("within");
+  });
+
+  test("+Infinity reads as no reading, never as a bound breach or a value", () => {
+    const out = explainStatus("inletTemp", at(Infinity), TH, "alarm", NOW);
+    expect(out).toBe("Inlet temp — alarm");
+    expect(out).not.toContain("Infinity");
+  });
+
+  test("-Infinity reads as no reading, never as a bound breach or a value", () => {
+    const out = explainStatus("inletTemp", at(-Infinity), TH, "warn", NOW);
+    expect(out).toBe("Inlet temp — warn");
+    expect(out).not.toContain("Infinity");
+  });
+});
+
+describe("formatReading — non-finite numbers never render as a value", () => {
+  test("NaN renders as the absent-data dash, not the literal string 'NaN'", () => {
+    const nanSample: Sample = { value: NaN, ts: NOW, ok: true };
+    const out = formatReading("inletTemp", nanSample, "ok", "°C");
+    expect(out).toBe("—");
+    expect(out).not.toContain("NaN");
+  });
+
+  test("Infinity renders as the absent-data dash, not the literal string 'Infinity'", () => {
+    const infSample: Sample = { value: Infinity, ts: NOW, ok: true };
+    const out = formatReading("inletTemp", infSample, "ok", "°C");
+    expect(out).toBe("—");
+    expect(out).not.toContain("Infinity");
+  });
+
+  test("-Infinity renders as the absent-data dash, not the literal string '-Infinity'", () => {
+    const negInfSample: Sample = { value: -Infinity, ts: NOW, ok: true };
+    const out = formatReading("inletTemp", negInfSample, "ok", "°C");
+    expect(out).toBe("—");
+    expect(out).not.toContain("Infinity");
   });
 });

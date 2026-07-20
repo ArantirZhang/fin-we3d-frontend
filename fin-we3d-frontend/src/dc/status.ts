@@ -22,6 +22,19 @@ export const STATUS_SEVERITY: Record<Status, number> = {
 
 //! Staleness is checked before the value: a reading we can no longer trust
 //! must not be reported as an alarm we would act on.
+//! Three distinct "no usable value" cases, checked in this order, and never
+//! collapsed into one another:
+//!   - no sample at all -> `unknown`. Nothing has ever arrived: either
+//!     unbound, or not yet polled. This is the configuration state.
+//!   - the read failed (`ok === false`) -> `stale`, checked before the value
+//!     is even looked at. A failed read is classified by its failure, not by
+//!     whatever value it happens to carry (typically `null`, per source.ts).
+//!     Getting this backwards is exactly what disables the outage banner:
+//!     a total telemetry outage would misreport as "unbound", not "stale".
+//!   - the read succeeded but carries no value (`ok === true`, `value ===
+//!     null`) -> `stale`. A bound Haystack point with a null `curVal` is
+//!     routine; the binding is fine, there is simply no current reading —
+//!     not a configuration gap.
 //! Deliberate: a non-numeric value (boolean/string) with no applicable
 //! thresholds always reads `ok` once fresh — e.g. a `bool` role like
 //! `runState` cannot presently alarm. That is known, not accidental.
@@ -31,9 +44,14 @@ export function statusForSample(
   now: number,
   staleAfterMs: number = DEFAULT_STALE_AFTER_MS,
 ): Status {
-  if (!sample || sample.value === null) return "unknown";
+  if (!sample) return "unknown";
   if (!sample.ok) return "stale";
+  if (sample.value === null) return "stale";
   if (now - sample.ts >= staleAfterMs) return "stale";
+  // A non-finite number (NaN/Infinity) is not a reading — every threshold
+  // comparison against it is `false`, so left unguarded it would fall
+  // through to `ok`. Treat it the same as a null value: stale, not healthy.
+  if (typeof sample.value === "number" && !Number.isFinite(sample.value)) return "stale";
   if (typeof sample.value !== "number" || !thresholds) return "ok";
 
   const v = sample.value;
@@ -67,7 +85,7 @@ export function formatReading(
 ): string {
   if (!sample || sample.value === null || status === "unknown") return "—";
   const v = sample.value;
-  if (typeof v === "number") return `${v} ${unit}`;
+  if (typeof v === "number") return Number.isFinite(v) ? `${v} ${unit}` : "—";
   return wordNonNumeric(role, v);
 }
 
@@ -103,24 +121,34 @@ export function explainStatus(
 
   if (status === "unknown") return `${meta.label} is not bound to a point`;
 
-  // No usable value, full stop — nothing was ever read, or the point read a
-  // null value. Handled once, before any branch below tries to interpolate
-  // a value: an alarm/warn must still read as one (never indistinguishable
-  // from a healthy point), everything else just says there's no reading.
-  if (!sample || sample.value === null) {
-    return isAlarmOrWarn ? `${meta.label} — ${status}` : `${meta.label} has no reading`;
-  }
-
   // The last read failed — whatever value is on record can't be trusted, so
   // no branch below may do a confident threshold comparison against it.
-  if (!sample.ok) {
+  // Checked before the "no usable value" branch below: a failed read is
+  // classified by its failure, not by whatever value (typically `null`, per
+  // source.ts) it happens to carry.
+  if (sample && !sample.ok) {
     return isAlarmOrWarn
       ? `${meta.label} last read failed — ${status}`
       : `${meta.label} last read failed`;
   }
 
-  // From here on, a usable value is guaranteed: sample exists, sample.value
-  // is non-null, and the read succeeded.
+  // No usable value, full stop — nothing was ever read, the read succeeded
+  // but returned a null value, or it returned a number that isn't finite
+  // (NaN/Infinity is not a reading — every threshold comparison against it
+  // is false, so left unguarded it would silently read as healthy). Handled
+  // once, before any branch below tries to interpolate a value: an
+  // alarm/warn must still read as one (never indistinguishable from a
+  // healthy point), everything else just says there's no reading.
+  if (
+    !sample ||
+    sample.value === null ||
+    (typeof sample.value === "number" && !Number.isFinite(sample.value))
+  ) {
+    return isAlarmOrWarn ? `${meta.label} — ${status}` : `${meta.label} has no reading`;
+  }
+
+  // From here on, a usable value is guaranteed: sample exists, the read
+  // succeeded, sample.value is non-null, and if it's a number it's finite.
   if (status === "stale") {
     const age = Math.round((now - sample.ts) / 1000);
     return `${meta.label} last updated ${age} s ago`;

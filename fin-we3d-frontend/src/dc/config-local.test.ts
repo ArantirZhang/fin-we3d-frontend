@@ -49,4 +49,68 @@ describe("createLocalConfigStore", () => {
     expect((await store.load()).equips).toHaveLength(8);
     localStorage.removeItem("bms.test.corrupt");
   });
+
+  test("falls back when version is not 1", async () => {
+    localStorage.setItem(
+      "bms.test.version-wrong",
+      JSON.stringify({ version: 2, equips: [], halls: [] }),
+    );
+    const store = createLocalConfigStore(RACK_FIXTURE, "bms.test.version-wrong");
+    expect((await store.load()).equips).toHaveLength(8);
+    localStorage.removeItem("bms.test.version-wrong");
+  });
+
+  test("falls back when version is missing entirely", async () => {
+    localStorage.setItem("bms.test.version-missing", JSON.stringify({ equips: [], halls: [] }));
+    const store = createLocalConfigStore(RACK_FIXTURE, "bms.test.version-missing");
+    expect((await store.load()).equips).toHaveLength(8);
+    localStorage.removeItem("bms.test.version-missing");
+  });
+
+  test("falls back when equips is not an array (a number)", async () => {
+    localStorage.setItem(
+      "bms.test.equips-number",
+      JSON.stringify({ version: 1, equips: 5, halls: [] }),
+    );
+    const store = createLocalConfigStore(RACK_FIXTURE, "bms.test.equips-number");
+    expect((await store.load()).equips).toHaveLength(8);
+    localStorage.removeItem("bms.test.equips-number");
+  });
+
+  test("falls back when equips is not an array (an object)", async () => {
+    localStorage.setItem(
+      "bms.test.equips-object",
+      JSON.stringify({ version: 1, equips: { foo: 1 }, halls: [] }),
+    );
+    const store = createLocalConfigStore(RACK_FIXTURE, "bms.test.equips-object");
+    expect((await store.load()).equips).toHaveLength(8);
+    localStorage.removeItem("bms.test.equips-object");
+  });
+
+  test("falls back when halls is missing", async () => {
+    localStorage.setItem("bms.test.halls-missing", JSON.stringify({ version: 1, equips: [] }));
+    const store = createLocalConfigStore(RACK_FIXTURE, "bms.test.halls-missing");
+    expect((await store.load()).equips).toHaveLength(8);
+    localStorage.removeItem("bms.test.halls-missing");
+  });
+
+  test("falls back when halls is null", async () => {
+    localStorage.setItem(
+      "bms.test.halls-null",
+      JSON.stringify({ version: 1, equips: [], halls: null }),
+    );
+    const store = createLocalConfigStore(RACK_FIXTURE, "bms.test.halls-null");
+    expect((await store.load()).equips).toHaveLength(8);
+    localStorage.removeItem("bms.test.halls-null");
+  });
+
+  test("falls back when halls is not an array", async () => {
+    localStorage.setItem(
+      "bms.test.halls-number",
+      JSON.stringify({ version: 1, equips: [], halls: 42 }),
+    );
+    const store = createLocalConfigStore(RACK_FIXTURE, "bms.test.halls-number");
+    expect((await store.load()).equips).toHaveLength(8);
+    localStorage.removeItem("bms.test.halls-number");
+  });
 });

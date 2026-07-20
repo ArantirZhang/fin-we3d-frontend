@@ -10,6 +10,8 @@ if (typeof localStorage === "undefined") {
       const keys = Array.from(store.keys());
       return keys[index] ?? null;
     },
-    length: 0,
+    get length() {
+      return store.size;
+    },
   } as Storage;
 }

@@ -25,6 +25,10 @@ const equips: EquipBindingConfig[] = ENTITIES.map((entity, i) => {
   };
 });
 
+//! The checked-in fixture: 8 racks in 3F-DC-Room plus the 4-floor hall list.
+//! Ref order is load-bearing — the mock source's scripted warn/alarm
+//! excursion targets the first subscribed ref, so `Servers`/`rack-01` must
+//! stay first in `equips`.
 export const RACK_FIXTURE: DcConfig = {
   version: 1,
   equips,

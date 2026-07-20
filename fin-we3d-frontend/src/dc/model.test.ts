@@ -360,17 +360,242 @@ describe("buildModel", () => {
         halls: [],
       },
     ],
+    [
+      "hostile halls array",
+      {
+        version: 1,
+        equips: [],
+        halls: [
+          null,
+          {},
+          { id: "x" },
+          { id: "y", label: "", floor: "3" },
+          { id: "z", label: "Z", floor: 3, lookEntity: 42 },
+        ],
+      },
+    ],
+    ["null halls", { version: 1, equips: [], halls: null }],
+    ["string halls", { version: 1, equips: [], halls: "nope" }],
   ];
 
   for (const [label, malformed] of malformedInputs) {
     test(`never throws: ${label}`, () => {
       const config = malformed as unknown as DcConfig;
       expect(() => buildModel(config)).not.toThrow();
-      const { equips, diagnostics } = buildModel(config);
+      const { equips, halls, diagnostics } = buildModel(config);
       expect(Array.isArray(equips)).toBe(true);
+      expect(Array.isArray(halls)).toBe(true);
       expect(Array.isArray(diagnostics)).toBe(true);
     });
   }
+});
+
+// --- Finding 1 (Task 11 follow-up): hall elements were unvalidated ---------
+//
+// `createLocalConfigStore.load()` only checked that `halls` IS an array, not
+// that its elements are usable — a null or `{}` element reached `HallNav`
+// raw and crashed the whole operator view, or wrote `floor = "undefined"`
+// into the live 3D scene. Hall elements now get the same element-by-element
+// validation as equips.
+
+const cfgWithHalls = (halls: unknown[]): DcConfig =>
+  ({ version: 1, equips: [], halls }) as unknown as DcConfig;
+
+describe("buildModel — hall validation", () => {
+  test("builds one hall per config entry, clean", () => {
+    const { halls, diagnostics } = buildModel(
+      cfgWithHalls([{ id: "3F", label: "Data Hall 3F", floor: 3, lookEntity: "3F_LOOK" }]),
+    );
+    expect(halls).toEqual([{ id: "3F", label: "Data Hall 3F", floor: 3, lookEntity: "3F_LOOK" }]);
+    expect(diagnostics).toEqual([]);
+  });
+
+  test("a hall with no lookEntity is fine, and clean", () => {
+    const { halls, diagnostics } = buildModel(cfgWithHalls([{ id: "3F", label: "3F", floor: 3 }]));
+    expect(halls).toEqual([{ id: "3F", label: "3F", floor: 3, lookEntity: undefined }]);
+    expect(diagnostics).toEqual([]);
+  });
+
+  test("drops a null element, with a diagnostic and no throw", () => {
+    const config = cfgWithHalls([null]);
+    expect(() => buildModel(config)).not.toThrow();
+    const { halls, diagnostics } = buildModel(config);
+    expect(halls).toEqual([]);
+    expect(diagnostics[0].code).toBe("malformed-entry");
+    expect(diagnostics[0].index).toBe(0);
+  });
+
+  test("drops non-object elements (string, number), with a diagnostic and no throw", () => {
+    // Note: `typeof [] === "object"` — an array element is not rejected by
+    // the same isObject() guard equips use, so it falls through to the
+    // empty-id check below instead. That mirrors equip validation exactly.
+    const config = cfgWithHalls(["nope", 42]);
+    expect(() => buildModel(config)).not.toThrow();
+    const { halls, diagnostics } = buildModel(config);
+    expect(halls).toEqual([]);
+    expect(diagnostics.filter((d) => d.code === "malformed-entry")).toHaveLength(2);
+  });
+
+  test("an array element (object-typed but not a usable hall) is dropped for a missing id", () => {
+    const config = cfgWithHalls([[]]);
+    expect(() => buildModel(config)).not.toThrow();
+    const { halls, diagnostics } = buildModel(config);
+    expect(halls).toEqual([]);
+    expect(diagnostics[0].code).toBe("empty-hall-id");
+  });
+
+  test("drops an element missing a usable id, with a diagnostic", () => {
+    const { halls, diagnostics } = buildModel(cfgWithHalls([{}]));
+    expect(halls).toEqual([]);
+    expect(diagnostics[0].code).toBe("empty-hall-id");
+    expect(diagnostics[0].index).toBe(0);
+  });
+
+  test("drops an element with an empty-string id, with a diagnostic", () => {
+    const { halls, diagnostics } = buildModel(cfgWithHalls([{ id: "", label: "X", floor: 1 }]));
+    expect(halls).toEqual([]);
+    expect(diagnostics[0].code).toBe("empty-hall-id");
+  });
+
+  test("drops an element with a non-string id, with a diagnostic", () => {
+    const { halls, diagnostics } = buildModel(cfgWithHalls([{ id: 7, label: "X", floor: 1 }]));
+    expect(halls).toEqual([]);
+    expect(diagnostics[0].code).toBe("empty-hall-id");
+  });
+
+  test("a missing label falls back to the id, keeping the hall, with a diagnostic", () => {
+    const { halls, diagnostics } = buildModel(cfgWithHalls([{ id: "3F", floor: 3 }]));
+    expect(halls).toEqual([{ id: "3F", label: "3F", floor: 3, lookEntity: undefined }]);
+    expect(diagnostics[0].code).toBe("invalid-hall-label");
+    expect(diagnostics[0].hallId).toBe("3F");
+  });
+
+  test("an empty-string label falls back to the id, keeping the hall, with a diagnostic", () => {
+    const { halls, diagnostics } = buildModel(cfgWithHalls([{ id: "y", label: "", floor: 2 }]));
+    expect(halls).toEqual([{ id: "y", label: "y", floor: 2, lookEntity: undefined }]);
+    expect(diagnostics[0].code).toBe("invalid-hall-label");
+  });
+
+  test("a non-string label falls back to the id, keeping the hall, with a diagnostic", () => {
+    const { halls, diagnostics } = buildModel(cfgWithHalls([{ id: "y", label: 5, floor: 2 }]));
+    expect(halls).toEqual([{ id: "y", label: "y", floor: 2, lookEntity: undefined }]);
+    expect(diagnostics[0].code).toBe("invalid-hall-label");
+  });
+
+  test("a missing floor drops the whole hall, with a diagnostic", () => {
+    const { halls, diagnostics } = buildModel(cfgWithHalls([{ id: "x", label: "X" }]));
+    expect(halls).toEqual([]);
+    expect(diagnostics[0].code).toBe("invalid-hall-floor");
+    expect(diagnostics[0].hallId).toBe("x");
+  });
+
+  test("a string floor (e.g. \"3\") drops the whole hall — floor is never coerced", () => {
+    const { halls, diagnostics } = buildModel(cfgWithHalls([{ id: "y", label: "Y", floor: "3" }]));
+    expect(halls).toEqual([]);
+    expect(diagnostics[0].code).toBe("invalid-hall-floor");
+  });
+
+  test("NaN and Infinity floors drop the hall — only a finite number is safe to write", () => {
+    const { halls, diagnostics } = buildModel(
+      cfgWithHalls([
+        { id: "a", label: "A", floor: Number.NaN },
+        { id: "b", label: "B", floor: Number.POSITIVE_INFINITY },
+      ]),
+    );
+    expect(halls).toEqual([]);
+    expect(diagnostics.filter((d) => d.code === "invalid-hall-floor")).toHaveLength(2);
+  });
+
+  test("a non-string lookEntity is dropped, keeping the hall, with a diagnostic", () => {
+    const { halls, diagnostics } = buildModel(
+      cfgWithHalls([{ id: "z", label: "Z", floor: 3, lookEntity: 42 }]),
+    );
+    expect(halls).toEqual([{ id: "z", label: "Z", floor: 3, lookEntity: undefined }]);
+    expect(diagnostics[0].code).toBe("invalid-look-entity");
+    expect(diagnostics[0].hallId).toBe("z");
+  });
+
+  test("an empty-string lookEntity is dropped, keeping the hall, with a diagnostic", () => {
+    const { halls, diagnostics } = buildModel(
+      cfgWithHalls([{ id: "z", label: "Z", floor: 3, lookEntity: "" }]),
+    );
+    expect(halls).toEqual([{ id: "z", label: "Z", floor: 3, lookEntity: undefined }]);
+    expect(diagnostics[0].code).toBe("invalid-look-entity");
+  });
+
+  test("drops a duplicate hall id, keeping the first", () => {
+    const { halls, diagnostics } = buildModel(
+      cfgWithHalls([
+        { id: "3F", label: "First", floor: 3 },
+        { id: "3F", label: "Second", floor: 3 },
+      ]),
+    );
+    expect(halls).toEqual([{ id: "3F", label: "First", floor: 3, lookEntity: undefined }]);
+    expect(diagnostics[0].code).toBe("duplicate-hall-id");
+    expect(diagnostics[0].hallId).toBe("3F");
+    expect(diagnostics[0].index).toBe(1);
+  });
+
+  test("a non-array halls is diagnosed and treated as no halls, without touching equips", () => {
+    const config = { version: 1, equips: [], halls: "nope" } as unknown as DcConfig;
+    const { equips, halls, diagnostics } = buildModel(config);
+    expect(equips).toEqual([]);
+    expect(halls).toEqual([]);
+    expect(diagnostics.some((d) => d.code === "malformed-config")).toBe(true);
+  });
+
+  test("a missing halls array is diagnosed and treated as no halls", () => {
+    const config = { version: 1, equips: [] } as unknown as DcConfig;
+    const { halls, diagnostics } = buildModel(config);
+    expect(halls).toEqual([]);
+    expect(diagnostics.some((d) => d.code === "malformed-config")).toBe(true);
+  });
+
+  // The exact hostile config from the review finding: buildModel must never
+  // throw, and only the one fully-recoverable hall ("z") survives — with its
+  // bad lookEntity stripped, safe to render (HallNav) and safe to write into
+  // the live scene (hallCommands' FloorManager.floor write).
+  test("hostile mixed hall config: survives are safe to render and safe to write to the scene", () => {
+    const config = cfgWithHalls([
+      null,
+      {},
+      { id: "x" },
+      { id: "y", label: "", floor: "3" },
+      { id: "z", label: "Z", floor: 3, lookEntity: 42 },
+    ]);
+    expect(() => buildModel(config)).not.toThrow();
+    const { halls, diagnostics } = buildModel(config);
+
+    expect(halls).toEqual([{ id: "z", label: "Z", floor: 3, lookEntity: undefined }]);
+    for (const h of halls) {
+      expect(typeof h.id).toBe("string");
+      expect(h.id.length).toBeGreaterThan(0);
+      expect(typeof h.label).toBe("string");
+      expect(h.label.length).toBeGreaterThan(0);
+      expect(typeof h.floor).toBe("number");
+      expect(Number.isFinite(h.floor)).toBe(true);
+      expect(h.lookEntity === undefined || typeof h.lookEntity === "string").toBe(true);
+    }
+
+    expect(diagnostics.map((d) => d.code)).toEqual([
+      "malformed-entry",
+      "empty-hall-id",
+      "invalid-hall-floor",
+      "invalid-hall-floor",
+      "invalid-look-entity",
+    ]);
+  });
+
+  // Raw `[null, {}]`, the exact fixture from the review finding, used to
+  // reach HallNav (`h.label` on null throws) and hallCommands (writes
+  // `floor: "undefined"`). It must now produce an empty, harmless hall list.
+  test("[null, {}] — the review finding's exact fixture — never throws and yields no halls", () => {
+    const config = cfgWithHalls([null, {}]);
+    expect(() => buildModel(config)).not.toThrow();
+    const { halls, diagnostics } = buildModel(config);
+    expect(halls).toEqual([]);
+    expect(diagnostics.map((d) => d.code)).toEqual(["malformed-entry", "empty-hall-id"]);
+  });
 });
 
 describe("refsOf", () => {

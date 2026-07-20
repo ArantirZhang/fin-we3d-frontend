@@ -4,7 +4,7 @@
 // is a hand-edited FIN record in production, so malformed input (wrong
 // shapes, prototype-pollution-flavoured strings, nulls in arrays) is expected
 // input, not an exotic edge case — buildModel must survive all of it.
-import type { DcConfig, EquipBindingConfig, PointBindingConfig } from "./config";
+import type { DcConfig, EquipBindingConfig, HallConfig, PointBindingConfig } from "./config";
 import type { EquipKind, PointRole, Thresholds } from "./contract";
 import { KIND_ROLES, ROLE_META } from "./contract";
 
@@ -17,6 +17,18 @@ export type Equip = {
   hall?: string;
   points: EquipPoint[];
   thresholds: Partial<Record<PointRole, Thresholds>>;
+};
+
+// A validated hall, same shape as `HallConfig` but with every guarantee
+// `buildModel` makes explicit: `label` is always a non-empty string,
+// `floor` is always a finite number (it drives a raw scene-property write,
+// so "undefined"/NaN reaching there must be impossible), and `lookEntity`,
+// if present, is always a non-empty string.
+export type Hall = {
+  id: string;
+  label: string;
+  floor: number;
+  lookEntity?: string;
 };
 
 export type DiagnosticCode =
@@ -32,13 +44,20 @@ export type DiagnosticCode =
   | "invalid-unit"
   | "invalid-hall"
   | "missing-required-role"
-  | "disabled-bounds";
+  | "disabled-bounds"
+  | "empty-hall-id"
+  | "duplicate-hall-id"
+  | "invalid-hall-label"
+  | "invalid-hall-floor"
+  | "invalid-look-entity";
 
 export type Diagnostic = {
   code: DiagnosticCode;
   equipId?: string;
-  // Index of the offending element within `config.equips`, so a human can
-  // find it in a raw hand-edited record.
+  hallId?: string;
+  // Index of the offending element within `config.equips` (or `config.halls`
+  // for hall diagnostics), so a human can find it in a raw hand-edited
+  // record.
   index?: number;
   message: string;
 };
@@ -64,81 +83,149 @@ function definedBounds(t: Thresholds): (keyof Thresholds)[] {
   return BOUND_ORDER.filter((k) => t[k] !== undefined);
 }
 
-//! Build the equipment model from configuration. Never throws for any
-//! configuration obtained by parsing JSON — any shape, any nesting, any
+//! Build the equipment (and hall) model from configuration. Never throws for
+//! any configuration obtained by parsing JSON — any shape, any nesting, any
 //! malformed field (missing, wrong-typed, or structurally broken) becomes a
 //! Diagnostic and processing continues with whatever is left. This does not
 //! cover configs with throwing property accessors or exotic
 //! Symbol.toPrimitive/toString coercion on their fields — those cannot arise
 //! from JSON.parse and are out of scope.
-export function buildModel(config: DcConfig): { equips: Equip[]; diagnostics: Diagnostic[] } {
+export function buildModel(
+  config: DcConfig,
+): { equips: Equip[]; halls: Hall[]; diagnostics: Diagnostic[] } {
   const equips: Equip[] = [];
+  const halls: Hall[] = [];
   const diagnostics: Diagnostic[] = [];
 
   const cfg: unknown = config;
-  if (!isObject(cfg) || !Array.isArray(cfg.equips)) {
+  if (!isObject(cfg)) {
+    diagnostics.push({
+      code: "malformed-config",
+      message: "Config is not a usable object — no equipment or halls loaded",
+    });
+    return { equips, halls, diagnostics };
+  }
+
+  if (!Array.isArray(cfg.equips)) {
     diagnostics.push({
       code: "malformed-config",
       message: "Config is missing a usable `equips` array — no equipment loaded",
     });
-    return { equips, diagnostics };
+  } else {
+    const rawEquips: unknown[] = cfg.equips;
+    const seen = new Set<string>();
+
+    rawEquips.forEach((rawEntry, index) => {
+      if (!isObject(rawEntry)) {
+        diagnostics.push({
+          code: "malformed-entry",
+          index,
+          message: `Entry at index ${index} is not an object — skipped`,
+        });
+        return;
+      }
+      const entry = rawEntry as EquipBindingConfig;
+
+      if (typeof entry.equipId !== "string" || entry.equipId.length === 0) {
+        diagnostics.push({
+          code: "empty-equip-id",
+          index,
+          message: `Entry at index ${index} has no equipId — skipped`,
+        });
+        return;
+      }
+
+      if (seen.has(entry.equipId)) {
+        diagnostics.push({
+          code: "duplicate-equip-id",
+          equipId: entry.equipId,
+          index,
+          message: `Duplicate equipId "${entry.equipId}" — keeping the first entry`,
+        });
+        return;
+      }
+      if (typeof entry.kind !== "string" || !isEquipKind(entry.kind)) {
+        diagnostics.push({
+          code: "unknown-kind",
+          equipId: entry.equipId,
+          index,
+          message: `Unknown kind "${String(entry.kind)}" on "${entry.equipId}"`,
+        });
+        return;
+      }
+      if (typeof entry.entity !== "string" || entry.entity.length === 0) {
+        diagnostics.push({
+          code: "empty-entity",
+          equipId: entry.equipId,
+          index,
+          message: `"${entry.equipId}" has no scene entity`,
+        });
+        return;
+      }
+      seen.add(entry.equipId);
+      equips.push(toEquip(entry, entry.kind, index, diagnostics));
+    });
   }
-  const rawEquips: unknown[] = cfg.equips;
 
-  const seen = new Set<string>();
+  if (!Array.isArray(cfg.halls)) {
+    diagnostics.push({
+      code: "malformed-config",
+      message: "Config is missing a usable `halls` array — no halls loaded",
+    });
+  } else {
+    const rawHalls: unknown[] = cfg.halls;
+    const seenHalls = new Set<string>();
 
-  rawEquips.forEach((rawEntry, index) => {
-    if (!isObject(rawEntry)) {
-      diagnostics.push({
-        code: "malformed-entry",
-        index,
-        message: `Entry at index ${index} is not an object — skipped`,
-      });
-      return;
-    }
-    const entry = rawEntry as EquipBindingConfig;
+    rawHalls.forEach((rawEntry, index) => {
+      if (!isObject(rawEntry)) {
+        diagnostics.push({
+          code: "malformed-entry",
+          index,
+          message: `Hall entry at index ${index} is not an object — skipped`,
+        });
+        return;
+      }
+      const entry = rawEntry as Partial<HallConfig>;
 
-    if (typeof entry.equipId !== "string" || entry.equipId.length === 0) {
-      diagnostics.push({
-        code: "empty-equip-id",
-        index,
-        message: `Entry at index ${index} has no equipId — skipped`,
-      });
-      return;
-    }
+      if (typeof entry.id !== "string" || entry.id.length === 0) {
+        diagnostics.push({
+          code: "empty-hall-id",
+          index,
+          message: `Hall entry at index ${index} has no usable id — skipped`,
+        });
+        return;
+      }
 
-    if (seen.has(entry.equipId)) {
-      diagnostics.push({
-        code: "duplicate-equip-id",
-        equipId: entry.equipId,
-        index,
-        message: `Duplicate equipId "${entry.equipId}" — keeping the first entry`,
-      });
-      return;
-    }
-    if (typeof entry.kind !== "string" || !isEquipKind(entry.kind)) {
-      diagnostics.push({
-        code: "unknown-kind",
-        equipId: entry.equipId,
-        index,
-        message: `Unknown kind "${String(entry.kind)}" on "${entry.equipId}"`,
-      });
-      return;
-    }
-    if (typeof entry.entity !== "string" || entry.entity.length === 0) {
-      diagnostics.push({
-        code: "empty-entity",
-        equipId: entry.equipId,
-        index,
-        message: `"${entry.equipId}" has no scene entity`,
-      });
-      return;
-    }
-    seen.add(entry.equipId);
-    equips.push(toEquip(entry, entry.kind, index, diagnostics));
-  });
+      if (seenHalls.has(entry.id)) {
+        diagnostics.push({
+          code: "duplicate-hall-id",
+          hallId: entry.id,
+          index,
+          message: `Duplicate hall id "${entry.id}" — keeping the first entry`,
+        });
+        return;
+      }
 
-  return { equips, diagnostics };
+      // `floor` drives a raw FloorManager.floor scene-property write — a
+      // non-finite value here (missing, wrong-typed, NaN, Infinity) must
+      // drop the hall outright rather than let `String(floor)` write
+      // "undefined"/"NaN" into the live scene.
+      if (typeof entry.floor !== "number" || !Number.isFinite(entry.floor)) {
+        diagnostics.push({
+          code: "invalid-hall-floor",
+          hallId: entry.id,
+          index,
+          message: `Hall "${entry.id}" has a non-finite floor — skipped (floor drives a live scene write)`,
+        });
+        return;
+      }
+
+      seenHalls.add(entry.id);
+      halls.push(toHall(entry.id, entry.floor, entry, index, diagnostics));
+    });
+  }
+
+  return { equips, halls, diagnostics };
 }
 
 function toEquip(
@@ -268,6 +355,48 @@ function toEquip(
     points,
     thresholds,
   };
+}
+
+// Called only once `id` and `floor` are already known-valid (checked by the
+// caller, since an invalid floor drops the whole hall before this runs).
+// `label` and `lookEntity` are soft fields: an invalid one is diagnosed and
+// repaired/dropped in place, never taking the whole hall down with it.
+function toHall(
+  id: string,
+  floor: number,
+  entry: Partial<HallConfig>,
+  index: number,
+  diagnostics: Diagnostic[],
+): Hall {
+  let label: string;
+  if (typeof entry.label === "string" && entry.label.length > 0) {
+    label = entry.label;
+  } else {
+    diagnostics.push({
+      code: "invalid-hall-label",
+      hallId: id,
+      index,
+      message: `Hall "${id}" has no usable label — falling back to its id`,
+    });
+    label = id;
+  }
+
+  let lookEntity: string | undefined;
+  if (entry.lookEntity === undefined) {
+    lookEntity = undefined;
+  } else if (typeof entry.lookEntity !== "string" || entry.lookEntity.length === 0) {
+    diagnostics.push({
+      code: "invalid-look-entity",
+      hallId: id,
+      index,
+      message: `Hall "${id}" has a non-string lookEntity — dropped`,
+    });
+    lookEntity = undefined;
+  } else {
+    lookEntity = entry.lookEntity;
+  }
+
+  return { id, label, floor, lookEntity };
 }
 
 //! Every ref the model needs, deduplicated (first-seen order preserved) — the

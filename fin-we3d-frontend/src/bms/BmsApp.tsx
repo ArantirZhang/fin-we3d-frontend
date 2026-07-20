@@ -1,10 +1,9 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 
-import type { HallConfig } from "../dc/config";
 import { createLocalConfigStore } from "../dc/config-local";
 import { countByStatus, equipStatus, isSourceDown } from "../dc/equip-status";
 import { RACK_FIXTURE } from "../dc/fixture-racks";
-import { buildModel, refsOf, type Equip } from "../dc/model";
+import { buildModel, refsOf, type Equip, type Hall } from "../dc/model";
 import { createMockSource } from "../dc/source-mock";
 import { createSampleStore, type SampleStore } from "../dc/store";
 import { useEntityStatusTint } from "../scene/useEntityStatusTint";
@@ -27,7 +26,7 @@ export function BmsApp() {
   const [equips, setEquips] = useState<Equip[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [hall, setHall] = useState<string | null>(null);
-  const [halls, setHalls] = useState<HallConfig[]>([]);
+  const [halls, setHalls] = useState<Hall[]>([]);
   const [now, setNow] = useState(() => Date.now());
   const [messagingError, setMessagingError] = useState<string | null>(null);
 
@@ -58,10 +57,10 @@ export function BmsApp() {
       .load()
       .then((config) => {
         if (cancelled) return;
-        const { equips, diagnostics } = buildModel(config);
+        const { equips, halls, diagnostics } = buildModel(config);
         for (const d of diagnostics) console.warn(`[bms] ${d.code}: ${d.message}`);
         setEquips(equips);
-        setHalls(config.halls);
+        setHalls(halls);
       });
     return () => {
       cancelled = true;

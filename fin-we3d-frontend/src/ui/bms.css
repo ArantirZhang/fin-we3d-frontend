@@ -9,7 +9,7 @@
   --st-alarm: #ff4d4d;
   --st-stale: #6d8184; /* WCAG AA: 4.59:1 against --petrol-deep (was #6b7f82, 4.46:1) */
   --st-unknown: transparent;
-  --st-unknown-line: rgba(234, 244, 244, 0.35);
+  --st-unknown-line: rgba(234, 244, 244, 0.55); /* WCAG AA: 5.64:1 against --petrol-deep (was 0.35, 2.98:1) */
 
   --panel-bg: rgba(4, 20, 22, 0.72);
   --panel-line: rgba(234, 244, 244, 0.18);

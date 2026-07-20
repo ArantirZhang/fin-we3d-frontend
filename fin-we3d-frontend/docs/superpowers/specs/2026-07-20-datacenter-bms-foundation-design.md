@@ -303,17 +303,34 @@ camera; boot veil clears.
 - Trend history and charts.
 - Deleting `we3dExt`, `src/pod/`, `src/editor/`, `scripts/build-pod.ts`.
 
-## Deferred verification
+## Deferred verification — RESOLVED 2026-07-20
 
-Carried into the packaging and FIN specs, not resolved here:
+Probed against the live FIN instance at `$FIN_HOME=/Users/arantir/workspace/projects/hetan`.
+Full evidence: `docs/superpowers/notes/2026-07-20-fin-verification-spike.md`.
 
-1. Whether a browser session under `/finWe3dModule/pages/` may call axon
-   `eval`, or whether FIN gates it to admin/su.
-2. `.wasm` MIME type from `FileWeblet` — streaming instantiation fails on the
-   wrong content type.
-3. Upload and request size limits against the 62 MB vpk.
-4. `onPage` sets `Cache-Control: no-cache` unconditionally; the engine payload
-   needs the ETag revalidation scheme `server.ts` already implements.
+| # | Question | Answer | Confidence |
+| --- | --- | --- | --- |
+| 1 | Browser session may call axon `eval`? | **Yes.** `/api/{proj}/eval` uses the same session-cookie gateway as the UI; SCRAM login sets `skyarc-auth-8080`, and a cookie-only `read` succeeded. No admin gate on `eval` in source — only write primitives (`commit`, `hisWrite`, `pointWrite` at level) require admin. | Confirmed for cookie auth + read ops; **Likely** for non-admin `eval` |
+| 2 | `.wasm` Content-Type from `FileWeblet`? | **No Content-Type header at all** — `wasm` is unmapped in `ext2mime.props` and `FileWeblet` omits the header with no fallback. | Confirmed |
+| 3 | Upload / request size limits? | None found in config, Wisp source, or `onUpload`. Only a 10 s socket idle timeout, which is not a size cap. Actual server is Jetty via closed-source `finStackHost` wiring, so a Jetty-level limit cannot be fully excluded. | Likely |
+| 4 | Cache headers adequate? | **Yes.** `FileWeblet` emits `ETag` and `Last-Modified` alongside `onPage`'s `Cache-Control: no-cache`; a live conditional GET returned a bodyless `304`. Revalidation is already cheap — no change needed. | Confirmed |
+
+**Design impact — item 2 only.** The We3D player is a large WASM binary and
+`WebAssembly.instantiateStreaming` rejects a response without
+`application/wasm`. Serving the player from the module therefore does not work
+as-is. Three options, in preference order:
+
+1. **Special-case the MIME in `We3dModWeb.onPage`** — the fix lives in our own
+   module, ships with the pod, and survives FIN upgrades. **Preferred.**
+2. Add `wasm=application/wasm` to FIN's `ext2mime.props` — modifies the FIN
+   install itself, so it must be redone on every upgrade and on every new site.
+3. Patch the player to use non-streaming `WebAssembly.instantiate()` — requires
+   changing emscripten-generated code we do not own. Rejected.
+
+Items 1, 3 and 4 support the same-origin plan unchanged. **Still open:** `eval`
+was verified with an account that turned out to be admin, so non-admin
+reachability rests on source reading rather than a live test. Confirm with a
+non-admin account before the configurator relies on it.
 
 ## Notes
 

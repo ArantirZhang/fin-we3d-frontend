@@ -5,16 +5,20 @@ import type { Sample } from "./source";
 import { countByStatus, equipStatus, isSourceDown } from "./equip-status";
 
 const NOW = 1_000_000;
-const equip = (points: Equip["points"]): Equip => ({
+const equip = (points: Equip["points"], extraThresholds: Equip["thresholds"] = {}): Equip => ({
   equipId: "rack-01",
   kind: "rack",
   entity: "Servers",
   points,
-  thresholds: { inletTemp: { alarmLo: 15, warnLo: 18, warnHi: 27, alarmHi: 32 } },
+  thresholds: { inletTemp: { alarmLo: 15, warnLo: 18, warnHi: 27, alarmHi: 32 }, ...extraThresholds },
 });
 const inlet = { role: "inletTemp" as const, ref: "@a", unit: "°C" };
+const outlet = { role: "outletTemp" as const, ref: "@b", unit: "°C" };
+const power = { role: "power" as const, ref: "@c", unit: "kW" };
 const samples = (value: number, ageMs = 0): Map<string, Sample> =>
   new Map([["@a", { value, ts: NOW - ageMs, ok: true } as Sample]]);
+const multiSamples = (entries: [string, number][]): Map<string, Sample> =>
+  new Map(entries.map(([ref, value]) => [ref, { value, ts: NOW, ok: true } as Sample]));
 
 describe("equipStatus", () => {
   test("reports the worst role status", () => {
@@ -32,6 +36,47 @@ describe("equipStatus", () => {
     expect(result.roles[0].role).toBe("inletTemp");
     expect(result.roles[0].status).toBe("warn");
     expect(result.roles[0].sample?.value).toBe(29);
+  });
+});
+
+describe("equipStatus: primary", () => {
+  test("a required role listed second in config is still chosen as primary", () => {
+    // points list outlet before inlet — config order must not decide.
+    const result = equipStatus(equip([outlet, inlet]), multiSamples([["@a", 22], ["@b", 20]]), NOW);
+    expect(result.primary?.role).toBe("inletTemp");
+  });
+
+  test("primary fresh and healthy with a second point unbound: aggregate is unknown, primary still reads", () => {
+    const result = equipStatus(equip([inlet, outlet]), samples(22), NOW);
+    expect(result.status).toBe("unknown");
+    expect(result.primary?.role).toBe("inletTemp");
+    expect(result.primary?.status).toBe("ok");
+  });
+
+  test("primary unbound with a second point alarming: aggregate is alarm, primary is withheld", () => {
+    const e = equip([inlet, power], { power: { alarmHi: 50 } });
+    const result = equipStatus(e, multiSamples([["@c", 80]]), NOW);
+    expect(result.status).toBe("alarm");
+    expect(result.primary?.role).toBe("inletTemp");
+    expect(result.primary?.status).toBe("unknown");
+  });
+
+  test("an equip with no points at all has no primary", () => {
+    const result = equipStatus(equip([]), new Map(), NOW);
+    expect(result.primary).toBeUndefined();
+    expect(result.status).toBe("unknown");
+  });
+
+  test("a kind with no required roles falls back to the first bound point", () => {
+    const chillerEquip: Equip = {
+      equipId: "chiller-01",
+      kind: "chiller",
+      entity: "Chiller",
+      points: [power, outlet],
+      thresholds: {},
+    };
+    const result = equipStatus(chillerEquip, multiSamples([["@c", 10], ["@b", 20]]), NOW);
+    expect(result.primary?.role).toBe("power");
   });
 });
 

@@ -3,9 +3,9 @@ import type { Equip } from "../dc/model";
 import type { SampleMap } from "../dc/store";
 import { StatusGlyph } from "./StatusGlyph";
 
-//! The operator-facing equipment list: one row per equip, each with a status
-//! glyph, its id, and its primary reading. Selecting a row is the hook for
-//! the detail drawer that arrives in a later task.
+// The operator-facing equipment list: one row per equip, each with a status
+// glyph, its id, and its primary reading. Selecting a row is the hook for
+// the detail drawer that arrives in a later task.
 export function EquipList({
   equips,
   samples,
@@ -24,10 +24,9 @@ export function EquipList({
       <span className="eqlist-label">Equipment</span>
       <ul className="eqlist-rows">
         {equips.map((e) => {
-          const { status, roles } = equipStatus(e, samples, now);
-          const primary = roles[0];
+          const { status, primary } = equipStatus(e, samples, now);
           const reading =
-            primary?.sample && typeof primary.sample.value === "number" && status !== "unknown"
+            primary?.sample && typeof primary.sample.value === "number" && primary.status !== "unknown"
               ? `${primary.sample.value} ${primary.unit}`
               : "—";
           return (

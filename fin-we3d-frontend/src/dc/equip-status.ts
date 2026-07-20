@@ -1,5 +1,6 @@
 // Rolls per-point status up to an equip: the per-role breakdown the drawer
 // shows, plus the single worst status used for the badge. Pure — no React.
+import { KIND_ROLES } from "./contract";
 import type { PointRole } from "./contract";
 import type { Equip } from "./model";
 import type { Sample } from "./source";
@@ -15,10 +16,27 @@ export type RoleStatus = {
   status: Status;
 };
 
-export type EquipStatus = { status: Status; roles: RoleStatus[] };
+export type EquipStatus = { status: Status; roles: RoleStatus[]; primary: RoleStatus | undefined };
+
+// The row's headline reading is the kind's first required role, if bound —
+// that's the number the kind's own contract says matters most, not whichever
+// point the integrator happened to list first in config. If the kind has no
+// required roles bound (or declares none, e.g. `chiller`), fall back to the
+// first bound point. With nothing bound, there is no primary.
+function choosePrimary(equip: Equip, roles: RoleStatus[]): RoleStatus | undefined {
+  for (const required of KIND_ROLES[equip.kind].required) {
+    const match = roles.find((r) => r.role === required);
+    if (match) return match;
+  }
+  return roles[0];
+}
 
 //! Rolls an equip's bound points up to a single worst-of status, alongside
-//! the per-role breakdown a detail drawer needs.
+//! the per-role breakdown a detail drawer needs and the one role a list row
+//! headlines: the kind's first required role that is actually bound, else
+//! the first bound point, else `undefined`. An operator reading a row needs
+//! to know which of several numbers they're looking at — "whichever the
+//! integrator typed first" is not an answer.
 export function equipStatus(equip: Equip, samples: SampleMap, now: number): EquipStatus {
   const roles: RoleStatus[] = equip.points.map((p) => {
     const sample = samples.get(p.ref);
@@ -30,7 +48,7 @@ export function equipStatus(equip: Equip, samples: SampleMap, now: number): Equi
       status: statusForSample(sample, equip.thresholds[p.role], now),
     };
   });
-  return { status: worstStatus(roles.map((r) => r.status)), roles };
+  return { status: worstStatus(roles.map((r) => r.status)), roles, primary: choosePrimary(equip, roles) };
 }
 
 //! Tallies a list of statuses into a total-record count, including zeroes —

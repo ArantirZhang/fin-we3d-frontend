@@ -10,8 +10,8 @@ const ORDER: { status: Status; label: string }[] = [
   { status: "ok", label: "OK" },
 ];
 
-//! The floor-wide roll-up: a count per status, always in worst-first order so
-//! the number an operator needs most is read first.
+// The floor-wide roll-up: a count per status, always in worst-first order so
+// the number an operator needs most is read first.
 export function Rollup({ counts }: { counts: Record<Status, number> }) {
   return (
     <div className="rollup">

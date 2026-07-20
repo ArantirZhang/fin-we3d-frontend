@@ -19,8 +19,8 @@ const LABEL: Record<Status, string> = {
   unknown: "Unbound",
 };
 
-//! Colour-plus-shape status indicator: the glyph and its accessible label are
-//! the same lookup, so a screen reader and a sighted operator never disagree.
+// Colour-plus-shape status indicator: the glyph and its accessible label are
+// the same lookup, so a screen reader and a sighted operator never disagree.
 export function StatusGlyph({ status }: { status: Status }) {
   return (
     <span className={`sg sg-${status}`} role="img" aria-label={LABEL[status]} title={LABEL[status]}>

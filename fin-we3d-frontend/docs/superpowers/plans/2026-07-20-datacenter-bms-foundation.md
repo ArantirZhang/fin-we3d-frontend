@@ -8,6 +8,21 @@
 
 **Tech Stack:** Bun (`bun test`, `Bun.serve` routes, HTML entrypoints), React 19, TypeScript 5.8 strict. Spec: `docs/superpowers/specs/2026-07-20-datacenter-bms-foundation-design.md`.
 
+> **⚠️ The reference code below is superseded where review found defects.**
+> Several code blocks in this plan contained real bugs that were caught in
+> review and fixed after the fact — a mock closure capturing the wrong scope,
+> an interface documenting a contract it did not honour, `explainStatus`
+> fabricating ages and limits it did not have, and `buildModel` throwing
+> despite promising it never would (including `in`-based validation that
+> accepted `Object.prototype` member names as valid enum values).
+>
+> **The committed code in git is authoritative, not this document.** Read this
+> plan for intent, sequencing and requirements; read `git log` on
+> `feat/datacenter-bms-foundation` for what the code actually is. Exported
+> signatures have been held stable throughout, so later tasks' briefs remain
+> valid. Per-task findings and their disposition are in
+> `.superpowers/sdd/progress.md`.
+
 ## Global Constraints
 
 - Working dir: `/Users/arantir/workspace/projects/siemens-event/fin-we3d-frontend`. All paths below are relative to it.

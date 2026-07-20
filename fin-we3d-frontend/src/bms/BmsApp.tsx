@@ -164,14 +164,20 @@ export function BmsApp() {
           now={now}
           selected={selected}
           onSelect={(id) => {
-            setSelected((cur) => {
-              if (cur === id) return null;
+            // The camera write is a side effect and must not live inside the
+            // updater passed to setSelected — React may invoke (and discard)
+            // that function more than once (StrictMode does this
+            // deliberately), and updaters are required to be pure. Compute
+            // the next selection first, then perform the camera write here
+            // in the handler body, which React calls exactly once per click.
+            const next = selected === id ? null : id;
+            if (next) {
               const entity = equips.find((e) => e.equipId === id)?.entity;
               if (entity) {
                 focusEntity(entity);
               }
-              return id;
-            });
+            }
+            setSelected(next);
           }}
         />
         {selected && equips.some((e) => e.equipId === selected) && (

@@ -1,17 +1,20 @@
 // MECHANISM (see useEntityStatusTint.ts) is a hardcoded module constant
-// pinned to `{ kind: "none" }` with no injection point: `tintCommands`
-// returns `[]` unconditionally whenever it sees that, before it ever
-// touches equips/samples/now. That makes the hook's diff/cache/dispatch
-// path unreachable through its public `{equips, samples, now, live}`
-// surface today, for *any* combination of live/changed-status/bridge-ready
-// inputs — the `useEntityStatusTint` describe block below pins exactly that
-// (a smoke/regression test: nothing is ever dispatched). The real
-// diff/cache/retry/prune contract (Findings 2 and 4) is instead pinned
-// directly against the small pure helpers the hook is built from
-// (`diffTint`, `commitTintChanges`, `pruneStaleCache`), each exported
-// specifically so this is possible without an active mechanism — see the
-// task-14 report for why a mechanism-override parameter was not added to
-// the hook itself instead.
+// pinned to `{ kind: "none" }`: `tintCommands` returns `[]` unconditionally
+// whenever it sees that, before it ever touches equips/samples/now. Left at
+// that default, the hook's diff/cache/dispatch path is unreachable through
+// its public surface for *any* combination of live/changed-status/
+// bridge-ready inputs — the first `useEntityStatusTint` test below pins
+// exactly that (a smoke/regression test against the real production
+// default: nothing is ever dispatched with no `mechanism` override).
+//
+// The hook also accepts an optional `mechanism` (default: the module
+// MECHANISM), added specifically so the "composition" describe block further
+// down can drive the actual diff/cache/prune/dispatch wiring end to end with
+// an active mechanism — a real seam, not a testability hack: production
+// callers pass nothing and get the same `none` behaviour as before. The pure
+// helpers the hook is built from (`diffTint`, `commitTintChanges`,
+// `pruneStaleCache`) are additionally pinned directly, independent of any
+// mechanism, in their own describe blocks below.
 import { afterEach, describe, expect, mock, test } from "bun:test";
 import { cleanup, renderHook } from "@testing-library/react";
 
@@ -24,6 +27,7 @@ import {
   diffTint,
   pruneStaleCache,
   tintCommands,
+  type TintMechanism,
   useEntityStatusTint,
 } from "./useEntityStatusTint";
 
@@ -271,5 +275,92 @@ describe("useEntityStatusTint", () => {
     );
 
     expect(() => rerender({ eq: b })).not.toThrow();
+  });
+
+  // The tests above exercise only the real production default (`mechanism`
+  // omitted, i.e. MECHANISM = `none`), so they cannot observe the hook's
+  // diff/cache/prune/dispatch wiring actually firing — with `none`,
+  // `tintCommands` always returns `[]` before any of that logic runs, so a
+  // mutation deleting a piece of that wiring is invisible to them. These
+  // tests pass an active `mechanism` override (see the file-level comment
+  // and useEntityStatusTint.ts) specifically to reach and pin the real
+  // composition. Each test below is named for, and was verified by hand to
+  // fail against, one specific mutation of the hook's effect body — see the
+  // task report for the mutation-testing transcript.
+  describe("composition (mechanism override)", () => {
+    const ACTIVE: TintMechanism = { kind: "style" };
+
+    test("nothing is dispatched while live is false, even with an active mechanism and a changed status — catches removing `if (!live) return`", () => {
+      const { setProperty, sendMessage } = mountReadyBridge();
+      const rackEquips = [equip("rack-01", "Servers", "@a")];
+
+      const { rerender } = renderHook(
+        ({ value }: { value: number }) =>
+          useEntityStatusTint({
+            equips: rackEquips,
+            samples: samplesAt("@a", value),
+            now: NOW,
+            live: false,
+            mechanism: ACTIVE,
+          }),
+        { initialProps: { value: 22 } }, // ok
+      );
+      rerender({ value: 40 }); // status flips to alarm, but still not live
+
+      expect(setProperty).not.toHaveBeenCalled();
+      expect(sendMessage).not.toHaveBeenCalled();
+    });
+
+    test("a changed status is dispatched on a later render, while an unchanged one is not re-dispatched — catches removing the commitTintChanges call", () => {
+      const { setProperty } = mountReadyBridge();
+      const rackEquips = [equip("rack-01", "Servers", "@a")];
+
+      const { rerender } = renderHook(
+        ({ value }: { value: number }) =>
+          useEntityStatusTint({
+            equips: rackEquips,
+            samples: samplesAt("@a", value),
+            now: NOW,
+            live: true,
+            mechanism: ACTIVE,
+          }),
+        { initialProps: { value: 22 } }, // ok
+      );
+      expect(setProperty).toHaveBeenCalledTimes(1);
+      expect(setProperty).toHaveBeenLastCalledWith("Servers", "style", "ok");
+
+      rerender({ value: 22 }); // unchanged status — must not be re-sent
+      expect(setProperty).toHaveBeenCalledTimes(1);
+
+      rerender({ value: 40 }); // status changes to alarm — must be sent
+      expect(setProperty).toHaveBeenCalledTimes(2);
+      expect(setProperty).toHaveBeenLastCalledWith("Servers", "style", "alarm");
+    });
+
+    test("cache entries for equips that disappear are pruned — a later re-add dispatches again instead of being suppressed by a stale entry — catches removing the pruneStaleCache call", () => {
+      const { setProperty } = mountReadyBridge();
+      const rackEquips = [equip("rack-01", "Servers", "@a")];
+
+      const { rerender } = renderHook(
+        ({ eq }: { eq: Equip[] }) =>
+          useEntityStatusTint({
+            equips: eq,
+            samples: samplesAt("@a", 22),
+            now: NOW,
+            live: true,
+            mechanism: ACTIVE,
+          }),
+        { initialProps: { eq: rackEquips } },
+      );
+      expect(setProperty).toHaveBeenCalledTimes(1);
+      expect(setProperty).toHaveBeenLastCalledWith("Servers", "style", "ok");
+
+      rerender({ eq: [] }); // the equip disappears — its cache entry should be pruned
+      expect(setProperty).toHaveBeenCalledTimes(1); // nothing to send for an empty equip list
+
+      rerender({ eq: rackEquips }); // same equip, same status, re-added
+      expect(setProperty).toHaveBeenCalledTimes(2); // pruned cache treats this as unseen -> resend
+      expect(setProperty).toHaveBeenLastCalledWith("Servers", "style", "ok");
+    });
   });
 });

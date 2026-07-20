@@ -104,19 +104,35 @@ export function useEntityStatusTint({
   samples,
   now,
   live,
+  // Defaults to the module constant, so production callers (who pass
+  // nothing) are unaffected. This is a real seam, not a testability hack:
+  // it lets tests drive the actual diff/cache/dispatch composition with an
+  // active mechanism, something MECHANISM being `none` otherwise makes
+  // unreachable through the hook's public surface. Nothing about production
+  // behaviour changes — the default is still the same probed `none`.
+  mechanism = MECHANISM,
 }: {
   equips: Equip[];
   samples: SampleMap;
   now: number;
   live: boolean;
+  mechanism?: TintMechanism;
 }): void {
   const lastSent = useRef(new Map<string, string>());
 
   useEffect(() => {
     const cache = lastSent.current;
     pruneStaleCache(cache, equips);
-    if (!live) return;
-    const changed = diffTint(tintCommands(equips, samples, now, MECHANISM), cache);
+    if (!live) {
+      // Nothing sent while not live is actually painted in the scene — the
+      // engine resets entities to their defaults across a reboot. Without
+      // this, a later live=true would see stale cache entries and wrongly
+      // suppress the first (and only real) send for entities whose status
+      // happens not to have changed since the last live session.
+      cache.clear();
+      return;
+    }
+    const changed = diffTint(tintCommands(equips, samples, now, mechanism), cache);
     commitTintChanges(changed, cache, we3dBridgeReady, runSceneCommands);
-  }, [equips, samples, now, live]);
+  }, [equips, samples, now, live, mechanism]);
 }

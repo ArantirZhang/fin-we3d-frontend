@@ -57,6 +57,15 @@ describe("statusForSample — non-value states", () => {
   test("with no thresholds a fresh value is ok", () => {
     expect(statusForSample(at(999), undefined, NOW)).toBe("ok");
   });
+
+  test("a partial Thresholds (high side only) leaves the low side disabled", () => {
+    const hiOnly = { warnHi: 27, alarmHi: 32 };
+    // No matter how low the value, there's no alarmLo/warnLo to trip.
+    expect(statusForSample(at(-40), hiOnly, NOW)).toBe("ok");
+    // The defined high side still works normally.
+    expect(statusForSample(at(33), hiOnly, NOW)).toBe("alarm");
+    expect(statusForSample(at(29), hiOnly, NOW)).toBe("warn");
+  });
 });
 
 describe("worstStatus", () => {
@@ -108,5 +117,76 @@ describe("explainStatus", () => {
     expect(explainStatus("inletTemp", at(22.5), TH, "ok", NOW)).toBe(
       "Inlet temp 22.5 °C within 18–27 °C",
     );
+  });
+});
+
+describe("explainStatus — stale, distinguishing why", () => {
+  test("a read error explains the failure, not a fabricated age", () => {
+    const failed = explainStatus("inletTemp", at(22, 0, false), TH, "stale", NOW);
+    expect(failed).toBe("Inlet temp last read failed");
+    expect(failed).not.toContain("ago");
+    expect(failed).not.toContain("0 s");
+  });
+
+  test("no sample at all is not rendered as a 0 s old reading", () => {
+    const noSample = explainStatus("inletTemp", undefined, TH, "stale", NOW);
+    expect(noSample).toBe("Inlet temp has no reading");
+    expect(noSample).not.toContain("0");
+    expect(noSample).not.toContain("ago");
+  });
+
+  test("genuine ageing still reports the age (pins existing behaviour)", () => {
+    expect(explainStatus("inletTemp", at(22, 12_000), TH, "stale", NOW)).toBe(
+      "Inlet temp last updated 12 s ago",
+    );
+  });
+});
+
+describe("explainStatus — alarm/warn never lose severity", () => {
+  test("only a specific bound that is defined AND breached is named", () => {
+    // alarmHi only — a physically reasonable shape for a role like `power`.
+    // The value is "low" but there is no alarmLo to check it against, so no
+    // bound can honestly be named.
+    const hiOnly = { alarmHi: 32 };
+    const out = explainStatus("inletTemp", at(5), hiOnly, "alarm", NOW);
+    expect(out).not.toContain("undefined");
+    expect(out).toContain("alarm");
+    expect(out).toBe("Inlet temp 5 °C — alarm");
+  });
+
+  test("alarm with no thresholds at all still conveys alarm, not ok", () => {
+    const out = explainStatus("inletTemp", at(33.4), undefined, "alarm", NOW);
+    expect(out).not.toContain("undefined");
+    expect(out).not.toContain("within");
+    expect(out).toContain("alarm");
+    expect(out).toBe("Inlet temp 33.4 °C — alarm");
+  });
+
+  test("a non-numeric value in alarm still conveys severity", () => {
+    const runStateSample: Sample = { value: false, ts: NOW, ok: true };
+    const out = explainStatus("runState", runStateSample, undefined, "alarm", NOW);
+    expect(out).toBe("Run state false — alarm");
+    expect(out).toContain("alarm");
+  });
+
+  test("a non-numeric value in warn still conveys severity", () => {
+    const runStateSample: Sample = { value: true, ts: NOW, ok: true };
+    const out = explainStatus("runState", runStateSample, undefined, "warn", NOW);
+    expect(out).toBe("Run state true — warn");
+    expect(out).toContain("warn");
+  });
+
+  test("an empty-unit role never leaves a stray double space", () => {
+    const runStateSample: Sample = { value: false, ts: NOW, ok: true };
+    const out = explainStatus("runState", runStateSample, undefined, "alarm", NOW);
+    expect(out).not.toContain("  ");
+  });
+
+  test("an empty-unit role with no value at all does not leave a dangling separator", () => {
+    // sample is undefined, so there is no value to state — only the severity.
+    const out = explainStatus("runState", undefined, undefined, "alarm", NOW);
+    expect(out).toBe("Run state — alarm");
+    expect(out).not.toContain("  ");
+    expect(out).not.toMatch(/—\s*$/);
   });
 });

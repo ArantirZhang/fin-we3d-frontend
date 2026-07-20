@@ -10,8 +10,8 @@ export type Status = "ok" | "warn" | "alarm" | "stale" | "unknown";
 //! Five missed samples at the 1 Hz cadence.
 export const DEFAULT_STALE_AFTER_MS = 5_000;
 
-// Badge ranking only. The detail drawer shows every role's own state and the
-// roll-up counts stale/unknown separately, so neither hides behind a warn.
+//! Badge ranking only. The detail drawer shows every role's own state and the
+//! roll-up counts stale/unknown separately, so neither hides behind a warn.
 export const STATUS_SEVERITY: Record<Status, number> = {
   alarm: 4,
   warn: 3,
@@ -22,6 +22,9 @@ export const STATUS_SEVERITY: Record<Status, number> = {
 
 //! Staleness is checked before the value: a reading we can no longer trust
 //! must not be reported as an alarm we would act on.
+//! Deliberate: a non-numeric value (boolean/string) with no applicable
+//! thresholds always reads `ok` once fresh — e.g. a `bool` role like
+//! `runState` cannot presently alarm. That is known, not accidental.
 export function statusForSample(
   sample: Sample | undefined,
   thresholds: Thresholds | undefined,
@@ -63,23 +66,41 @@ export function explainStatus(
 
   if (status === "unknown") return `${meta.label} is not bound to a point`;
   if (status === "stale") {
-    const age = sample ? Math.round((now - sample.ts) / 1000) : 0;
+    // Distinguish *why* it's stale — a failed read has no trustworthy age to
+    // report, and no sample at all must not be rendered as a 0 s old one.
+    if (!sample) return `${meta.label} has no reading`;
+    if (!sample.ok) return `${meta.label} last read failed`;
+    const age = Math.round((now - sample.ts) / 1000);
     return `${meta.label} last updated ${age} s ago`;
   }
 
   const v = sample?.value;
-  if (status === "alarm" && typeof v === "number" && thresholds) {
-    if (thresholds.alarmHi !== undefined && v > thresholds.alarmHi) {
-      return `${meta.label} ${v}${unit} above ${thresholds.alarmHi}${unit} alarm limit`;
+  if (status === "alarm" || status === "warn") {
+    const isAlarm = status === "alarm";
+    const limitLabel = isAlarm ? "alarm limit" : "recommended limit";
+    const hi = isAlarm ? thresholds?.alarmHi : thresholds?.warnHi;
+    const lo = isAlarm ? thresholds?.alarmLo : thresholds?.warnLo;
+    if (typeof v === "number") {
+      if (hi !== undefined && v > hi) {
+        return `${meta.label} ${v}${unit} above ${hi}${unit} ${limitLabel}`;
+      }
+      if (lo !== undefined && v < lo) {
+        return `${meta.label} ${v}${unit} below ${lo}${unit} ${limitLabel}`;
+      }
     }
-    return `${meta.label} ${v}${unit} below ${thresholds.alarmLo}${unit} alarm limit`;
-  }
-  if (status === "warn" && typeof v === "number" && thresholds) {
-    if (thresholds.warnHi !== undefined && v > thresholds.warnHi) {
-      return `${meta.label} ${v}${unit} above ${thresholds.warnHi}${unit} recommended limit`;
+    // No specific bound can be named — the bound that would explain it is
+    // missing, thresholds are absent, or the value isn't numeric. Still say
+    // the value (if any) and the severity: an alarm must never read as ok.
+    const parts: string[] = [meta.label];
+    if (typeof v === "number") {
+      parts.push(`${v}${unit}`);
+    } else if (v !== undefined && v !== null) {
+      parts.push(String(v));
     }
-    return `${meta.label} ${v}${unit} below ${thresholds.warnLo}${unit} recommended limit`;
+    parts.push(`— ${status}`);
+    return parts.join(" ");
   }
+
   if (thresholds?.warnLo !== undefined && thresholds.warnHi !== undefined) {
     return `${meta.label} ${v}${unit} within ${thresholds.warnLo}–${thresholds.warnHi}${unit}`;
   }

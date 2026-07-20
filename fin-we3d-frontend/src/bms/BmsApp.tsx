@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { createLocalConfigStore } from "../dc/config-local";
 import { countByStatus, equipStatus, isSourceDown } from "../dc/equip-status";
 import { RACK_FIXTURE } from "../dc/fixture-racks";
 import { buildModel, refsOf, type Equip } from "../dc/model";
 import { createMockSource } from "../dc/source-mock";
-import { createSampleStore } from "../dc/store";
+import { createSampleStore, type SampleStore } from "../dc/store";
 import { BootVeil } from "../ui/BootVeil";
 import { EquipList } from "../ui/EquipList";
 import { Rollup } from "../ui/Rollup";
@@ -14,6 +14,7 @@ import { WE3D_FRAME_ID } from "../we3d/capi";
 const SCENE_URL = "/niLang/We3D_ra.html?vlk.airflow.gpu=1&OpenFile=/Siemens_138.vpk";
 const EMPTY: ReadonlyMap<string, never> = new Map<string, never>();
 const EMPTY_SUBSCRIBE = () => () => {};
+const REF_SEP = "\n";
 
 export function BmsApp() {
   const [live, setLive] = useState(false);
@@ -59,11 +60,34 @@ export function BmsApp() {
     };
   }, []);
 
-  const store = useMemo(
-    () => (equips.length ? createSampleStore(createMockSource({ seed: 1 }), refsOf(equips)) : null),
-    [equips],
-  );
-  useEffect(() => () => store?.stop(), [store]);
+  // `equips` is a fresh array identity every time config loads, even when
+  // its contents haven't changed, so keying store creation on `equips`
+  // itself would recreate the store (and restart the excursion schedule)
+  // unnecessarily. Key on the actual ref list instead — order preserved,
+  // not sorted, since the mock source ties its excursion to ref index and a
+  // reordering is a real change, not a no-op.
+  const refs = refsOf(equips);
+  const refsKey = refs.join(REF_SEP);
+
+  // Store creation is a side effect — it opens a subscription and starts a
+  // setInterval — so it belongs in an effect, not useMemo. React is allowed
+  // to invoke a memo factory and discard the result (StrictMode does this
+  // deliberately to surface exactly this class of bug), and a discarded
+  // store's interval would have no reference left to stop it. Creating and
+  // stopping the store in the same effect keeps every store instance that
+  // is ever created reachable by its own cleanup.
+  const [store, setStore] = useState<SampleStore | null>(null);
+  useEffect(() => {
+    if (refs.length === 0) {
+      setStore(null);
+      return;
+    }
+    const s = createSampleStore(createMockSource({ seed: 1 }), refs);
+    setStore(s);
+    return () => s.stop();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the
+    // stable refsKey rather than the `refs`/`equips` array identities.
+  }, [refsKey]);
 
   const samples = useSyncExternalStore(
     store ? store.subscribe : EMPTY_SUBSCRIBE,

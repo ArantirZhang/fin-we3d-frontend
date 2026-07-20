@@ -41,6 +41,15 @@ function we3dCapi(): We3DCapi | null {
   return capi && typeof capi.EntityGetChildren === "function" ? capi : null;
 }
 
+//! Whether the CAPI bridge is actually reachable right now — false until
+//! EntityGetChildren has been cwrap'd (see we3dCapi above), even though the
+//! WE3D_CAPI object itself may already exist on the frame's window. Callers
+//! that write to the scene (e.g. useEntityStatusTint) use this to tell a
+//! genuinely-delivered write from one the bridge silently swallowed.
+export function we3dBridgeReady(): boolean {
+  return we3dCapi() !== null;
+}
+
 //! One level of the entity tree: root entities for no/empty name, direct
 //! children for a named entity. null while the bridge is not up yet or for
 //! an unknown name.

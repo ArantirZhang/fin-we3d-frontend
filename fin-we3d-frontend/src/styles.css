@@ -1,0 +1,284 @@
+:root {
+  --petrol: #00a0a0;
+  --petrol-deep: #041416;
+  --ink: #eaf4f4;
+  --hairline: rgba(234, 244, 244, 0.28);
+  --font-display: "Archivo Variable", sans-serif;
+  --font-mono: "IBM Plex Mono", monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background: var(--petrol-deep);
+  overflow: hidden;
+}
+
+.stage {
+  position: fixed;
+  inset: 0;
+}
+
+/* ---- the 3D scene, fullscreen behind everything ---- */
+.scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+
+/* ---- corner HUD (never intercepts input — the scene stays interactive) ---- */
+.hud {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  color: var(--ink);
+  opacity: 0;
+}
+
+.is-live .hud {
+  opacity: 1;
+}
+
+.hud > * {
+  position: absolute;
+  opacity: 0;
+}
+
+.is-live .hud > * {
+  animation: hud-in 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+}
+
+.is-live .hud-brand {
+  animation-delay: 0.15s;
+}
+.is-live .hud-status {
+  animation-delay: 0.4s;
+}
+.is-live .hud-hint {
+  animation-delay: 0.55s;
+}
+
+@keyframes hud-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.hud-brand {
+  top: 28px;
+  left: 32px;
+  border-left: 2px solid var(--petrol);
+  padding-left: 14px;
+}
+
+.hud-brand h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 640;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+}
+
+.hud-brand p {
+  margin: 4px 0 0;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgba(234, 244, 244, 0.66);
+}
+
+.hud-status {
+  left: 32px;
+  bottom: 26px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgba(234, 244, 244, 0.75);
+}
+
+.hud-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--petrol);
+  box-shadow: 0 0 8px var(--petrol);
+  animation: dot-pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes dot-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.hud-hint {
+  right: 32px;
+  bottom: 26px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgba(234, 244, 244, 0.55);
+}
+
+/* ---- floor navigator (exploded-view selector, left edge) ---- */
+.flp {
+  position: absolute;
+  left: 32px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  opacity: 0;
+  transition: opacity 0.6s ease 0.85s;
+  pointer-events: none;
+}
+
+.flp.is-live {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.flp-label {
+  margin-bottom: 4px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: rgba(234, 244, 244, 0.5);
+}
+
+.flp-btn {
+  width: 52px;
+  padding: 9px 0;
+  border: 1px solid rgba(234, 244, 244, 0.18);
+  background: rgba(4, 20, 22, 0.72);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: rgba(234, 244, 244, 0.75);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-indent: 0.18em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+}
+
+.flp-btn:hover {
+  color: var(--ink);
+  border-color: rgba(0, 160, 160, 0.6);
+}
+
+.flp-btn.is-active {
+  border-color: var(--petrol);
+  background: rgba(0, 160, 160, 0.22);
+  color: var(--ink);
+  box-shadow: inset 2px 0 0 var(--petrol), 0 0 12px rgba(0, 160, 160, 0.25);
+}
+
+.flp-all {
+  margin-top: 8px;
+  font-size: 9px;
+}
+
+/* ---- boot veil, fades out on the player's onstartup message ---- */
+.veil {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 26px;
+  background: radial-gradient(120% 90% at 50% 40%, #082226 0%, var(--petrol-deep) 65%, #010708 100%);
+  color: var(--ink);
+  transition: opacity 0.9s ease 0.2s, visibility 0s linear 1.2s;
+}
+
+.is-live .veil {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.veil-mark {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.veil-kicker {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.42em;
+  text-transform: uppercase;
+  color: var(--petrol);
+}
+
+.veil-title {
+  font-family: var(--font-display);
+  font-size: clamp(34px, 6vw, 62px);
+  font-weight: 680;
+  letter-spacing: 0.4em;
+  text-indent: 0.4em; /* recenters the tracked-out uppercase */
+  text-transform: uppercase;
+}
+
+.veil-bar {
+  position: relative;
+  width: min(300px, 60vw);
+  height: 1px;
+  background: var(--hairline);
+  overflow: hidden;
+}
+
+.veil-bar::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -35%;
+  width: 35%;
+  height: 100%;
+  background: var(--petrol);
+  animation: bar-sweep 1.6s ease-in-out infinite;
+}
+
+@keyframes bar-sweep {
+  to {
+    left: 100%;
+  }
+}
+
+.veil-status {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  color: rgba(234, 244, 244, 0.6);
+}

@@ -1,0 +1,61 @@
+//
+// FIN app menu entry. Funcs tagged finStackMobileMenu are evaluated by
+// finStackMobileExt's menu assembly; order 100-199 lands the entry under
+// the "System Integrator" divider. Pattern mirrors finChartBuilder's
+// lib/app.trio (top.app.LoadApplication loads a URL as a full app).
+//
+----------------------------------------------------------------------
+name: we3dAppMenu
+finStackMobileMenu
+func
+doc:
+  Publishes the "We3D" and "WeStack" apps in the FIN app menu (System
+  Integrator section). Each loads a wrapper page served from
+  var/we3d/pages, which iframes the real frontend (LoadApplication
+  strips absolute URLs to a path, so the URL passed here must be
+  same-origin). Frontend URL: a project rec tagged `we3dFrontend` /
+  `westackFrontend` with a `uri` tag wins (passed as ?u=, keep it free
+  of & and #); otherwise the wrappers default to port 9902 (We3D) /
+  3000 (WeStack) on the same host the FIN UI is served from.
+src:
+  () => do
+    we3dUrl: try read(we3dFrontend)->uri.toStr catch null
+    we3dPage: if(we3dUrl != null) "/finWe3dModule/pages/app.html?u=" + we3dUrl
+              else "/finWe3dModule/pages/app.html"
+    westackUrl: try read(westackFrontend)->uri.toStr catch null
+    westackPage: if(westackUrl != null) "/finWe3dModule/pages/westack.html?u=" + westackUrl
+                 else "/finWe3dModule/pages/westack.html"
+
+    [
+      {
+        displayName: toLocale("finWe3dModule::appMenuDis"),
+        link: "",
+        appId: "we3dApp",
+        icon: "icon-direction",
+        iconType: "class",
+        hasBadge: false,
+        noWrap: true,
+        action: "top.app.LoadApplication('" + we3dPage + "', null, null, {app: '_we3d'});",
+        level: 0,
+        ui: "html",
+        classes: "tablet-only-hidden mobile-hidden",
+        order: 110, // System Integrator
+        keepOpen: true,
+      },
+      {
+        displayName: toLocale("finWe3dModule::appMenuWestackDis"),
+        link: "",
+        appId: "westackApp",
+        icon: "icon-code",
+        iconType: "class",
+        hasBadge: false,
+        noWrap: true,
+        action: "top.app.LoadApplication('" + westackPage + "', null, null, {app: '_westack'});",
+        level: 0,
+        ui: "html",
+        classes: "tablet-only-hidden mobile-hidden",
+        order: 111, // System Integrator
+        keepOpen: true,
+      }
+    ]
+  end

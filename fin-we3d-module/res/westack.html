@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>WeStack</title>
+<style>
+  html, body { margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:#000; }
+  iframe { display:block; width:100%; height:100%; border:0; }
+</style>
+</head>
+<body>
+<iframe id="app" allow="fullscreen; pointer-lock"></iframe>
+<script>
+  // Same-origin wrapper (see app.html): FIN strips absolute URLs from
+  // LoadApplication, so this pod page iframes the westack UI instead.
+  // ?u=<url> overrides (set via the westackFrontend rec); default is the
+  // westack frontend on port 3000 (vite dev / scripts/dev.sh) of the same
+  // host, forced to http. Packaged westack serves the SPA itself — point
+  // the override at that port instead.
+  //
+  // Login handoff: if the module has a westack token configured
+  // (var/we3d/westack.props), pass it in the URL fragment — westack's
+  // main.tsx consumes #token= and boots logged in. The fragment never
+  // hits any server log; on any failure we fall back to a plain load
+  // (westack shows its own login).
+  var u = new URLSearchParams(location.search).get('u');
+  if (!u) u = location.protocol.replace('https', 'http') + '//' + location.hostname + ':3000/';
+  fetch('/finWe3dModule/westack-token', { cache: 'no-store' })
+    .then(function (r) { return r.ok ? r.text() : null; })
+    .catch(function () { return null; })
+    .then(function (token) {
+      token = token && token.trim();
+      document.getElementById('app').src = token ? u + '#token=' + encodeURIComponent(token) : u;
+    });
+</script>
+</body>
+</html>

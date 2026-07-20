@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>建筑数字认知底座 · 5 页方案</title>
+<style>
+  :root{
+    --bg0:#05111f; --bg1:#0a2233; --bg2:#0d2e3f; --bg3:#14123a;
+    --ink:#eaf6ff; --ink2:#a8c3d4; --ink3:#7d99ab;
+    --teal:#00b3b8; --teal2:#19e3c8; --cyan:#2bc4f3; --green:#34e2a0;
+    --violet:#7b5cff; --amber:#ff8a4a; --amber2:#ffb04a;
+    --line:rgba(120,200,220,.18); --card:rgba(255,255,255,.035); --cardbd:rgba(120,200,220,.16);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:#04101c;
+    font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB","Noto Sans SC","Noto Sans CJK SC",system-ui,-apple-system,Segoe UI,sans-serif;
+    color:var(--ink);-webkit-font-smoothing:antialiased;line-height:1.5;}
+  body{display:grid;place-items:center;overflow:hidden}
+  .stage{position:relative;width:1280px;height:720px;transform-origin:center center;flex:0 0 auto}
+  .slide{position:absolute;inset:0;padding:50px 62px 60px;display:flex;flex-direction:column;
+    border-radius:18px;overflow:hidden;opacity:0;visibility:hidden;transition:opacity .35s ease;
+    background:
+      radial-gradient(1100px 460px at 84% -10%, rgba(123,92,255,.20), transparent 60%),
+      radial-gradient(900px 520px at -6% 24%, rgba(0,179,184,.18), transparent 58%),
+      radial-gradient(900px 700px at 60% 124%, rgba(43,196,243,.12), transparent 60%),
+      linear-gradient(165deg,var(--bg0),var(--bg1) 38%,var(--bg2) 64%,var(--bg3));}
+  .slide.active{opacity:1;visibility:visible}
+  .slide .body{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:22px}
+  .slide.active .rv{animation:rvUp .55s cubic-bezier(.2,.75,.25,1) both;animation-delay:var(--d,0s)}
+  @keyframes rvUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+
+  /* shared chrome */
+  .brandbar{display:flex;justify-content:space-between;align-items:center;flex:0 0 auto}
+  .hetan{font-size:12px;color:var(--ink3);border:1px solid var(--cardbd);border-radius:999px;padding:6px 13px;white-space:nowrap}
+  .kicker{font-size:12.5px;letter-spacing:.24em;color:var(--teal2);text-transform:uppercase}
+  .stitle{display:flex;align-items:center;gap:12px;font-size:25px;font-weight:800;letter-spacing:.01em}
+  .stitle .bar{width:26px;height:3px;border-radius:2px;background:linear-gradient(90deg,var(--teal2),transparent)}
+  .stitle em{font-style:normal;font-size:13px;font-weight:600;letter-spacing:.16em;color:var(--cyan);text-transform:uppercase}
+  .foot{position:absolute;left:62px;right:62px;bottom:24px;display:flex;justify-content:space-between;align-items:center;
+    color:var(--ink3);font-size:12px;letter-spacing:.04em}
+  .foot b{color:var(--teal2);font-weight:700}
+
+  /* ── slide 1 ── */
+  .s1 .hero{margin-top:auto;margin-bottom:auto}
+  .s1 h1{font-size:62px;line-height:1.06;font-weight:800;letter-spacing:.01em;margin:14px 0 10px}
+  .s1 .en{font-size:16px;font-weight:600;letter-spacing:.2em;color:var(--cyan);text-transform:uppercase}
+  .s1 .lede{margin-top:18px;font-size:16.5px;color:var(--ink2);max-width:980px;line-height:1.6}
+  .s1 .lede b{color:var(--ink)}
+  .s1 .punch{margin-top:30px;font-size:21px;font-weight:800;color:var(--ink)}
+  .s1 .punch b{color:var(--teal2)}
+  .s1 .punch .arrow{color:var(--amber2)}
+
+  /* flow (slide 2) */
+  .flow{display:flex;align-items:stretch;gap:0}
+  .flow .node{flex:1;background:var(--card);border:1px solid var(--cardbd);border-radius:14px;padding:16px 16px 15px;display:flex;flex-direction:column}
+  .flow .node .nh{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--teal2);font-weight:700}
+  .flow .node .nt{font-size:17px;font-weight:800;color:var(--ink);margin:7px 0 9px}
+  .flow .node .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}
+  .flow .node .tags span{font-size:11px;color:var(--ink2);background:rgba(255,255,255,.05);border:1px solid var(--cardbd);border-radius:6px;padding:3px 7px}
+  .flow .node.graph{background:linear-gradient(150deg,rgba(52,226,160,.12),rgba(0,179,184,.05));border-color:rgba(52,226,160,.32)}
+  .flow .node.found{background:linear-gradient(150deg,rgba(123,92,255,.14),rgba(43,196,243,.05));border-color:rgba(123,92,255,.34)}
+  .flow .arr{flex:0 0 40px;display:grid;place-items:center;color:var(--teal2);font-size:24px;font-weight:800}
+  .hemis2{display:flex;gap:10px;margin-top:6px}
+  .hemis2 .hh{flex:1;border-radius:8px;padding:8px 10px;font-size:13px;font-weight:700}
+  .hemis2 .hh.b{background:rgba(25,227,200,.12);border:1px solid rgba(25,227,200,.34);color:#bff3ea}
+  .hemis2 .hh.y{background:rgba(255,138,74,.12);border:1px solid rgba(255,138,74,.34);color:#ffd0b0}
+  .note{font-size:13px;color:var(--ink3);background:rgba(52,226,160,.06);border:1px solid rgba(52,226,160,.22);border-radius:11px;padding:12px 15px}
+  .note b{color:#bff3dc}
+  .note.v{background:rgba(123,92,255,.07);border-color:rgba(123,92,255,.26)} .note.v b{color:#cdbcff}
+
+  /* slide 3 */
+  .twocol{display:grid;grid-template-columns:1.04fr .96fr;gap:26px}
+  .col h3{font-size:13px;letter-spacing:.16em;color:var(--teal2);text-transform:uppercase;margin-bottom:12px}
+  .layers{display:flex;flex-direction:column;gap:10px}
+  .layer{border:1px solid var(--cardbd);border-radius:12px;padding:13px 15px}
+  .layer .lt{font-size:15.5px;font-weight:800;color:var(--ink);display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+  .layer .lt em{font-style:normal;font-size:10.5px;letter-spacing:.07em;color:var(--ink3);text-transform:uppercase}
+  .layer .ld{font-size:12.5px;color:var(--ink2);margin-top:5px;line-height:1.5}
+  .layer .ld b{color:var(--ink)}
+  .layer.shell{background:linear-gradient(150deg,rgba(43,196,243,.07),rgba(255,255,255,.012));border-color:rgba(43,196,243,.24)}
+  .layer.core{background:linear-gradient(150deg,rgba(123,92,255,.16),rgba(43,196,243,.05));border-color:rgba(123,92,255,.36);box-shadow:0 0 0 1px rgba(123,92,255,.18)}
+  .layer.sem{background:linear-gradient(150deg,rgba(52,226,160,.11),rgba(0,179,184,.04));border-color:rgba(52,226,160,.3)}
+  .chain{background:linear-gradient(90deg,rgba(255,126,126,.10),rgba(123,92,255,.07));border:1px solid var(--cardbd);border-radius:12px;padding:14px 16px}
+  .chain .ct{font-size:13px;font-weight:800;color:#ff9b9b;margin-bottom:8px}
+  .chain .flowline{font-size:14.5px;font-weight:700;color:var(--ink);line-height:1.7}
+  .chain .flowline .step{color:var(--cyan)} .chain .flowline .end{color:#ffd27e}
+  .chain .meta{font-size:12px;color:var(--ink3);margin-top:9px}
+  .applist{display:flex;flex-direction:column;gap:9px;margin-top:13px}
+  .applist .a{display:flex;gap:10px;font-size:13.5px;color:var(--ink2);align-items:flex-start}
+  .applist .a b{color:var(--ink)}
+  .applist .a .ic{flex:0 0 24px;height:24px;border-radius:7px;display:grid;place-items:center;font-size:12px;font-weight:800;
+    background:rgba(25,227,200,.12);border:1px solid rgba(25,227,200,.3);color:var(--teal2)}
+  .trust{margin-top:14px;display:flex;gap:10px;flex-wrap:wrap}
+  .trust span{font-size:12.5px;color:var(--ink2);background:var(--card);border:1px solid var(--cardbd);border-radius:999px;padding:7px 14px}
+  .trust span b{color:var(--teal2)}
+
+  /* slide 4 */
+  .bimbar{display:flex;align-items:center;gap:16px;background:linear-gradient(90deg,rgba(25,227,200,.09),rgba(255,138,74,.09));
+    border:1px solid var(--cardbd);border-radius:13px;padding:13px 18px}
+  .bimbar .tag{font-size:13px;font-weight:800;color:var(--ink);white-space:nowrap}
+  .bimbar .desc{font-size:13px;color:var(--ink2)} .bimbar .desc b{color:var(--ink)}
+  .bimbar .desc .toB{color:#9fe9dd;font-weight:700} .bimbar .desc .toY{color:#ffc59b;font-weight:700}
+  .phases{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+  .phase{border:1px solid var(--cardbd);border-radius:13px;padding:14px 15px;background:var(--card);position:relative;overflow:hidden}
+  .phase::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--ac,var(--amber))}
+  .phase .pn{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ac,var(--amber2));font-weight:700}
+  .phase .pt{font-size:16px;font-weight:800;color:var(--ink);margin:6px 0 8px}
+  .phase p{font-size:12.3px;color:var(--ink2);line-height:1.55}
+  .phase p b{color:var(--ink)}
+  .s4row{display:grid;grid-template-columns:1.15fr .85fr;gap:18px;align-items:center}
+  .diagram{display:block;width:100%;height:auto}
+  .s4tag{font-size:13.5px;color:var(--ink2);line-height:1.6}
+  .s4tag b{color:var(--ink)} .s4tag .hl{color:var(--amber2);font-weight:700}
+  .cfdline{font-size:12.5px;color:var(--ink3);margin-top:10px;border-top:1px dashed var(--line);padding-top:9px}
+  .cfdline b{color:#ffc59b}
+
+  /* slide 5 */
+  .advrow{display:grid;grid-template-columns:repeat(5,1fr);gap:13px}
+  .adv{border:1px solid var(--cardbd);border-radius:13px;padding:15px 14px;background:var(--card);position:relative;overflow:hidden;display:flex;flex-direction:column}
+  .adv::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--ac,var(--teal2))}
+  .adv .no{font-size:12px;font-weight:800;letter-spacing:.1em;color:var(--ac,var(--teal2))}
+  .adv b{font-size:15px;color:var(--ink);margin:9px 0 7px;line-height:1.3;display:block}
+  .adv p{font-size:12px;color:var(--ink3);line-height:1.5;margin-top:auto}
+  .valstrip{display:flex;gap:10px}
+  .valstrip .v{flex:1;text-align:center;background:linear-gradient(135deg,rgba(0,179,184,.14),rgba(123,92,255,.10));
+    border:1px solid var(--cardbd);border-radius:11px;padding:13px 8px;font-size:14px;font-weight:800;color:var(--ink)}
+  .valstrip .v span{display:block;font-size:11px;font-weight:600;color:var(--ink3);letter-spacing:.14em;margin-top:4px;text-transform:uppercase}
+  .closing{display:flex;justify-content:space-between;align-items:center;gap:20px}
+  .closing .big{font-size:21px;font-weight:800;color:var(--ink)} .closing .big b{color:var(--teal2)}
+  .closing .energy{font-size:12px;color:var(--ink3);text-align:right;max-width:430px;line-height:1.55}
+  .closing .energy b{color:#bff3dc}
+
+  /* nav */
+  .dots{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);display:flex;gap:10px;z-index:40}
+  .dots button{width:9px;height:9px;border-radius:50%;border:1px solid var(--cardbd);background:transparent;cursor:pointer;padding:0;transition:all .2s}
+  .dots button.on{background:var(--teal2);border-color:var(--teal2);width:24px;border-radius:5px}
+  .navhint{position:fixed;bottom:14px;right:18px;color:var(--ink3);font-size:11px;z-index:40;letter-spacing:.04em}
+
+  @media print{
+    @page{ size:1280px 720px; margin:0 }
+    html,body{height:auto;background:#04101c;display:block;overflow:visible}
+    .stage{width:1280px;height:auto;transform:none!important}
+    .slide{position:relative;inset:auto;opacity:1!important;visibility:visible!important;
+      width:1280px;height:720px;border-radius:0;page-break-after:always;break-after:page}
+    .slide .rv{animation:none!important}
+    .dots,.navhint{display:none!important}
+  }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+
+  <!-- ░░ Slide 1 · Intro ░░ -->
+  <section class="slide s1" data-i="0">
+    <div class="brandbar rv" style="--d:.02s">
+      <div class="hetan" style="margin-left:auto">参赛方案 · 5 页概要</div>
+    </div>
+    <div class="hero">
+      <div class="kicker rv" style="--d:.10s">行业应用 · 数字赋能 · 生态协同 · 节能增效</div>
+      <h1 class="rv" style="--d:.16s">建筑 · 数字认知底座</h1>
+      <div class="en rv" style="--d:.22s">Building Digital Cognitive Foundation · 一图统万象</div>
+      <p class="lede rv" style="--d:.30s">把建筑里彼此割裂的 BMS / 暖通 / 照明 / 电梯 / 给排水 / 消防 / 安防 / 能源 / 资产 / 工单,
+        <b>统一为一张知识图谱</b>——让数据从「采集与展示」升级为<b>可关联、可确定性推理、可自主决策</b>的认知底座。</p>
+      <div class="punch rv" style="--d:.44s">从「看得见」<span class="arrow">→</span>「<b>会思考、能自主</b>」,即 <b>自主建筑</b>。</div>
+    </div>
+    <div class="foot"><span>建筑通用版 · 同一底座亦覆盖数据中心等垂直场景</span><span class="pageno"><b>01</b> / 05</span></div>
+  </section>
+
+  <!-- ░░ Slide 2 · 知识图谱 / 确定性推理 ░░ -->
+  <section class="slide s2" data-i="1">
+    <div class="brandbar rv" style="--d:.02s"><div class="kicker">🧠 认知大脑</div><span class="hetan">02 / 05</span></div>
+    <div class="stitle rv" style="--d:.08s"><span class="bar"></span>🧠 认知大脑 · 知识图谱 + 确定性推理<em>reasoning</em></div>
+
+    <div class="body">
+    <div class="twocol">
+      <div class="col rv" style="--d:.18s">
+        <h3>三层认知架构 · 推理固化,AI 仅作外壳</h3>
+        <div class="layers">
+          <div class="layer shell"><div class="lt">① 交互层 · AI 薄壳<em>thin · non-core</em></div>
+            <div class="ld">仅做数据梳理(抽取候选→门控入图)与<b>自然语言问答</b>;不参与核心推理。</div></div>
+          <div class="layer core"><div class="lt">② 确定性推理内核 · westack-core<em>deterministic</em></div>
+            <div class="ld">OWL 2 RL 前向推理 + 属性链 + 真值维护;关系即<b>一等边</b>(最短路径 / BFS / PPR);<b>不执行动态代码</b>。</div></div>
+          <div class="layer sem"><div class="lt">③ 语义图谱底座 · FIN Folio · Haystack<em>siemens</em></div>
+            <div class="ld"><b>marker / ref / def</b> 本体(对齐 Brick),连接器把设备点位打标签入库。</div></div>
+        </div>
+      </div>
+      <div class="col rv" style="--d:.30s">
+        <h3>从图谱到自主运维</h3>
+        <div class="chain">
+          <div class="ct">★ 业务影响链(可解释 · 可追溯)</div>
+          <div class="flowline">冷机-2 失效 <span class="step">→</span> AHU-3/4 <span class="step">→</span> 东区 3–5 层 <span class="step">→</span> 租户舒适度 <span class="step">→</span> <span class="end">SLA 违约 / 退租</span></div>
+          <div class="meta">一次给出:受影响区域与租户 · 影响容量 · 恢复时间 · 风险等级 · 潜在损失。</div>
+        </div>
+        <div class="applist">
+          <div class="a"><span class="ic">能</span><span><b>能效推导</b> —— 关联负荷-暖通-能耗按规则推导 EUI 与节能空间,非黑箱。</span></div>
+          <div class="a"><span class="ic">预</span><span><b>预测维护</b> —— 趋势叠加失效知识,预测冷机 / 水泵 / 电梯 / AHU 健康与寿命。</span></div>
+          <div class="a"><span class="ic">答</span><span><b>自然语言问答</b> —— AI 仅把确定性结果组织成话,答案对错由内核裁定。</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="trust rv" style="--d:.46s">
+      <span><b>确定性</b> · 同样输入必得同样结论 · 可重算自愈</span>
+      <span><b>可解释可审计</b> · 每条派生事实带置信与溯源</span>
+      <span><b>AI 关在门外</b> · 不进入核心推理与决策回路</span>
+    </div>
+    </div>
+    <div class="foot"><span>关系是一等边 · 沿图确定性推理</span><span class="pageno"><b>02</b> / 05</span></div>
+  </section>
+
+  <!-- ░░ Slide 3 · 数据源 FIN/Haystack + 认知底座 ░░ -->
+  <section class="slide s3" data-i="2">
+    <div class="brandbar rv" style="--d:.02s">
+      <div class="kicker">数据源 + 底座</div><span class="hetan">03 / 05</span></div>
+    <div class="stitle rv" style="--d:.08s"><span class="bar"></span>数据源 · Siemens FIN / Haystack　+　认知底座<em>data foundation</em></div>
+
+    <div class="body">
+    <div class="flow">
+      <div class="node rv" style="--d:.16s">
+        <div class="nh">① 多源系统</div><div class="nt">建筑里割裂的系统</div>
+        <div class="tags"><span>BMS</span><span>楼宇自控</span><span>暖通</span><span>照明</span><span>电梯</span><span>给排水</span><span>消防</span><span>安防</span><span>能源</span><span>资产</span><span>工单</span></div>
+      </div>
+      <div class="arr rv" style="--d:.22s">→</div>
+      <div class="node rv" style="--d:.28s">
+        <div class="nh">② FIN 多协议连接器</div><div class="nt">统一接入 · 打标签</div>
+        <div class="tags"><span>BACnet</span><span>KNX</span><span>Modbus</span><span>OPC</span><span>MQTT</span><span>Edge2Cloud</span></div>
+      </div>
+      <div class="arr rv" style="--d:.34s">→</div>
+      <div class="node graph rv" style="--d:.40s">
+        <div class="nh">③ Folio · Haystack 语义图谱</div><div class="nt">tag + ref = 节点 + 带语义的边</div>
+        <div class="tags"><span>marker 标签</span><span>ref 关系</span><span>def 本体</span><span>同图共治</span></div>
+      </div>
+      <div class="arr rv" style="--d:.46s">→</div>
+      <div class="node found rv" style="--d:.52s">
+        <div class="nh">④ 认知底座</div><div class="nt">两个确定性半球</div>
+        <div class="hemis2"><div class="hh b">🧠 认知大脑<br>算关系</div><div class="hh y">🧍 孪生身体<br>算场</div></div>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1.3fr 1fr;gap:16px">
+      <div class="note rv" style="--d:.60s"><b>原生构建于西门子 FIN Framework</b>(J2 Innovations,西门子全资公司);西门子 Desigo Optic BMS 亦构建于 FIN——<b>原生站在西门子平台之上,而非第三方拼接</b>。</div>
+      <div class="note v rv" style="--d:.66s">两个半球<b>共享同一张 Folio 图</b>,在同一上下文里互为感知与验证。</div>
+    </div>
+    </div>
+    <div class="foot"><span>同图共治 · 设备与第三方统一打 Haystack 标签入图</span><span class="pageno"><b>03</b> / 05</span></div>
+  </section>
+
+  <!-- ░░ Slide 4 · 数字孪生 / BIM / CFD ░░ -->
+  <section class="slide s4" data-i="3">
+    <div class="brandbar rv" style="--d:.02s"><div class="kicker">🧍 孪生身体</div><span class="hetan">04 / 05</span></div>
+    <div class="stitle rv" style="--d:.08s"><span class="bar"></span>🧍 孪生身体 · 数字孪生 / BIM / CFD<em>digital twin</em></div>
+
+    <div class="body">
+    <div class="bimbar rv" style="--d:.16s">
+      <div class="tag">数据起点 · BIM (IFC)</div>
+      <div class="desc">一份模型一次导入,<b>双脑共用</b>:几何 <span class="toY">→ 🧍 We3D 场景</span>,构件 / 系统语义 <span class="toB">→ 🧠 冷启动图谱</span>——复用设计资产、无需重建。</div>
+    </div>
+
+    <div class="phases">
+      <div class="phase rv" style="--d:.24s;--ac:#2bc4f3"><div class="pn">感知</div><div class="pt">实时镜像现实</div>
+        <p>传感器读数 → 三维状态;告警<b>着色 / 闪烁</b>;点击设备<b>联动图谱</b>、逐级定位、飞行到设备。</p></div>
+      <div class="phase rv" style="--d:.32s;--ac:#ff8a4a"><div class="pt" style="position:absolute;right:14px;top:12px;font-size:11px;color:#ffb04a">★ 根本理由</div><div class="pn">重建</div><div class="pt">真实场还原</div>
+        <p>点采样表征不了连续场:<b>CFD 数据同化</b>补全温度 / 气流 / CO₂ 场;<b>虚拟传感器</b> 测点→测体;揪出隐藏闷热与 IAQ 超标。</p></div>
+      <div class="phase rv" style="--d:.40s;--ac:#7b5cff"><div class="pn">推演</div><div class="pt">what-if 仿真</div>
+        <p><b>故障推演 · 改造规划 · 暖通优化 · 应急演练</b>——与大脑推理一一对应、互为印证。</p></div>
+    </div>
+
+    <div class="s4row">
+      <svg class="diagram rv" style="--d:.48s" viewBox="0 0 700 150" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="点采样表征不了连续场">
+        <defs><radialGradient id="hot" cx="50%" cy="50%" r="60%"><stop offset="0%" stop-color="#ff6a3a" stop-opacity=".85"/><stop offset="100%" stop-color="#ff6a3a" stop-opacity="0"/></radialGradient></defs>
+        <rect x="6" y="20" width="688" height="104" rx="11" fill="rgba(0,179,184,.05)" stroke="rgba(43,196,243,.22)"/>
+        <ellipse cx="350" cy="92" rx="200" ry="26" fill="url(#hot)"/>
+        <text x="350" y="97" text-anchor="middle" font-family="Noto Sans CJK SC,sans-serif" font-size="15" font-weight="800" fill="#ffd9cf">▒ 闷热 / CO₂ 超标 ▒</text>
+        <g text-anchor="middle" font-family="Noto Sans CJK SC,sans-serif">
+          <g><circle cx="150" cy="56" r="7" fill="#0a2233" stroke="#2bc4f3" stroke-width="2.4"/><circle cx="150" cy="56" r="2.6" fill="#2bc4f3"/><text x="150" y="44" font-size="13" font-weight="800" fill="#9fe0f5">22°</text></g>
+          <g><circle cx="350" cy="56" r="7" fill="#0a2233" stroke="#2bc4f3" stroke-width="2.4"/><circle cx="350" cy="56" r="2.6" fill="#2bc4f3"/><text x="350" y="44" font-size="13" font-weight="800" fill="#9fe0f5">22°</text></g>
+          <g><circle cx="550" cy="56" r="7" fill="#0a2233" stroke="#2bc4f3" stroke-width="2.4"/><circle cx="550" cy="56" r="2.6" fill="#2bc4f3"/><text x="550" y="44" font-size="13" font-weight="800" fill="#9fe0f5">22°</text></g>
+        </g>
+        <text x="20" y="115" font-family="Noto Sans CJK SC,sans-serif" font-size="11" fill="#7d99ab">探头都读「正常」——数据说没事,真实却有事</text>
+      </svg>
+      <div class="s4tag rv" style="--d:.54s">别人把数据贴到 3D 模型上,展示<b>已测的点</b>;我们用仿真<span class="hl">算出没测到的真实</span>,并让推理与仿真互相印证——<b>所见即可溯,推演即可证</b>。
+        <div class="cfdline">CFD · 室内<b>气流组织</b> · <b>热舒适(PMV/PPD)</b> · <b>烟气扩散</b>;4D 时间轴:历史回放 · 事件复盘 · 前向预测。</div>
+      </div>
+    </div>
+    </div>
+    <div class="foot"><span>感知 → 重建 → 推演 · 绕同一张图与大脑闭环</span><span class="pageno"><b>04</b> / 05</span></div>
+  </section>
+
+  <!-- ░░ Slide 5 · 技术优势 ░░ -->
+  <section class="slide s5" data-i="4">
+    <div class="brandbar rv" style="--d:.02s"><div class="kicker">为什么是我们</div><span class="hetan">05 / 05</span></div>
+    <div class="stitle rv" style="--d:.08s"><span class="bar"></span>技术优势 · 支撑以上价值的手段<em>differentiation</em></div>
+
+    <div class="body">
+    <div class="advrow">
+      <div class="adv rv" style="--d:.16s;--ac:#34e2a0"><div class="no">01</div><b>原生 Siemens FIN + Haystack</b><p>构建于西门子平台,非第三方拼接,工程化强。</p></div>
+      <div class="adv rv" style="--d:.22s;--ac:#7b5cff"><div class="no">02</div><b>确定性推理</b><p>不执行动态代码 / 可重算 / 可解释,同输入同结论。</p></div>
+      <div class="adv rv" style="--d:.28s;--ac:#ff8a4a"><div class="no">03</div><b>确定性 CFD / 物理仿真</b><p>同场景同结果,非 AI 臆测;还原真实物理场。</p></div>
+      <div class="adv rv" style="--d:.34s;--ac:#2bc4f3"><div class="no">04</div><b>AI 不进入核心决策回路</b><p>仅作梳理与问答,满足安全攸关审计。</p></div>
+      <div class="adv rv" style="--d:.40s;--ac:#19e3c8"><div class="no">05</div><b>BIM / IFC 导入</b><p>复用设计资产、冷启动孪生,一份模型双脑共用。</p></div>
+    </div>
+
+    <div class="valstrip rv" style="--d:.50s">
+      <div class="v">风险可视化<span>visualize</span></div>
+      <div class="v">影响可计算<span>compute</span></div>
+      <div class="v">运营可优化<span>optimize</span></div>
+      <div class="v">投资可延后<span>defer</span></div>
+      <div class="v">决策可验证<span>verify</span></div>
+    </div>
+
+    <div class="closing rv" style="--d:.60s">
+      <div class="big">让建筑从「看得见」走向「<b>会思考、能自主</b>」——自主建筑。</div>
+      <div class="energy">降耗机理 · 数据看不见真实冷热不均 → 一刀切过量供应;仿真定位问题后 → <b>精准按需供应</b>。暖通约占建筑能耗 40–50%,智能楼控综合节能 15–30%(行业 / 厂商公开参考,非本方案实测)。</div>
+    </div>
+    </div>
+    <div class="foot"><span>建筑数字认知底座</span><span class="pageno"><b>05</b> / 05</span></div>
+  </section>
+
+</div>
+
+<div class="dots" id="dots"></div>
+<div class="navhint">← → / 空格 翻页 · P 打印为 PDF</div>
+
+<script>
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const stage = document.getElementById('stage');
+  const dotsWrap = document.getElementById('dots');
+  let idx = 0;
+
+  slides.forEach((_, i) => {
+    const b = document.createElement('button');
+    b.addEventListener('click', () => go(i));
+    dotsWrap.appendChild(b);
+  });
+  const dots = Array.from(dotsWrap.children);
+
+  function go(i){
+    idx = Math.max(0, Math.min(slides.length - 1, i));
+    slides.forEach((s, n) => s.classList.toggle('active', n === idx));
+    dots.forEach((d, n) => d.classList.toggle('on', n === idx));
+  }
+  function next(){ go(idx + 1); }
+  function prev(){ go(idx - 1); }
+
+  function fit(){
+    const m = 24; // viewport margin
+    const s = Math.min((window.innerWidth - m) / 1280, (window.innerHeight - m) / 720);
+    stage.style.transform = 'scale(' + s + ')';
+  }
+  window.addEventListener('resize', fit);
+
+  document.addEventListener('keydown', (e) => {
+    if (['ArrowRight','PageDown',' '].includes(e.key)){ e.preventDefault(); next(); }
+    else if (['ArrowLeft','PageUp'].includes(e.key)){ e.preventDefault(); prev(); }
+    else if (e.key === 'Home'){ go(0); }
+    else if (e.key === 'End'){ go(slides.length - 1); }
+    else if (e.key.toLowerCase() === 'p'){ window.print(); }
+  });
+  // click navigation (ignore clicks on dots/hint)
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('#dots') || e.target.closest('.navhint')) return;
+    if (e.clientX < window.innerWidth * 0.32) prev(); else next();
+  });
+
+  fit(); go(0);
+</script>
+</body>
+</html>

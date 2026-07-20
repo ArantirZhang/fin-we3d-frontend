@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>We3D</title>
+<style>
+  html, body { margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:#000; }
+  iframe { display:block; width:100%; height:100%; border:0; }
+</style>
+</head>
+<body>
+<iframe id="app" allow="fullscreen; pointer-lock"></iframe>
+<script>
+  // Same-origin wrapper: FIN's LoadApplication/NavigateToApp strips an
+  // absolute URL down to its path (url param became "/"), so the menu
+  // loads this pod-served page instead and it iframes the real frontend.
+  // ?u=<url> overrides (set via the we3dFrontend rec); default is the
+  // event frontend on port 9902 of the same host, forced to http.
+  var u = new URLSearchParams(location.search).get('u');
+  if (!u) u = location.protocol.replace('https', 'http') + '//' + location.hostname + ':9902/';
+  document.getElementById('app').src = u;
+</script>
+</body>
+</html>

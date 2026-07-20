@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>数据中心数字认知底座 · 参赛概念稿</title>
+<style>
+  :root{
+    --bg0:#05111f; --bg1:#0a2233; --bg2:#0d2e3f; --bg3:#14123a;
+    --ink:#eaf6ff; --ink2:#a8c3d4; --ink3:#7d99ab;
+    --teal:#00b3b8; --teal2:#19e3c8; --cyan:#2bc4f3; --green:#34e2a0;
+    --violet:#7b5cff; --line:rgba(120,200,220,.18); --card:rgba(255,255,255,.035);
+    --cardbd:rgba(120,200,220,.16);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:#04101c;}
+  body{
+    font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB","Noto Sans SC","Noto Sans CJK SC",system-ui,-apple-system,Segoe UI,sans-serif;
+    color:var(--ink); line-height:1.5; -webkit-font-smoothing:antialiased;
+    display:flex; justify-content:center; padding:26px 16px;
+  }
+  .page{
+    width:1000px; max-width:100%;
+    background:
+      radial-gradient(1100px 460px at 82% -8%, rgba(123,92,255,.22), transparent 60%),
+      radial-gradient(900px 520px at -6% 24%, rgba(0,179,184,.20), transparent 58%),
+      radial-gradient(900px 700px at 60% 120%, rgba(43,196,243,.14), transparent 60%),
+      linear-gradient(165deg,var(--bg0),var(--bg1) 38%,var(--bg2) 64%,var(--bg3));
+    border:1px solid rgba(120,200,220,.22);
+    border-radius:20px; overflow:hidden;
+    box-shadow:0 30px 80px rgba(0,0,0,.5);
+  }
+  .top{display:flex;justify-content:space-between;align-items:center;
+    padding:16px 38px;border-bottom:1px solid var(--line);
+    background:linear-gradient(90deg,rgba(0,179,184,.10),rgba(123,92,255,.06));}
+  .brand{display:flex;align-items:center;gap:14px}
+  .siemens{font-weight:800;letter-spacing:.32em;font-size:20px;color:#19e3c8;}
+  .brand small{color:var(--ink2);font-size:12.5px;letter-spacing:.04em}
+  .stamp{font-size:11.5px;color:var(--ink3);border:1px solid var(--cardbd);
+    border-radius:999px;padding:6px 13px;white-space:nowrap}
+  .hero{padding:26px 38px 8px}
+  .kicker{display:inline-block;font-size:12px;letter-spacing:.22em;color:var(--teal2);
+    text-transform:uppercase;margin-bottom:10px}
+  h1{font-size:39px;line-height:1.12;font-weight:800;letter-spacing:.01em}
+  h1 .en{display:block;font-size:15px;font-weight:600;letter-spacing:.16em;
+    color:var(--cyan);margin-top:8px;text-transform:uppercase}
+  .lede{margin-top:14px;font-size:15px;color:var(--ink2);max-width:860px}
+  .lede b{color:var(--ink);font-weight:700}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+  .chip{font-size:12px;color:var(--ink);background:var(--card);
+    border:1px solid var(--cardbd);border-radius:999px;padding:6px 12px}
+  .chip b{color:var(--teal2)}
+  .chip.track{border-color:rgba(123,92,255,.4);background:rgba(123,92,255,.10)}
+  .chip.base{border-color:rgba(52,226,160,.4);background:rgba(52,226,160,.10)}
+  .chip.base b{color:var(--green)}
+  h2{font-size:13px;letter-spacing:.2em;color:var(--teal2);text-transform:uppercase;
+    margin:0 0 14px;display:flex;align-items:center;gap:10px}
+  h2::before{content:"";width:18px;height:2px;background:linear-gradient(90deg,var(--teal2),transparent)}
+  .sec{padding:22px 38px;border-top:1px solid var(--line)}
+  .pain{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  .pain .p{background:var(--card);border:1px solid var(--cardbd);border-radius:12px;padding:13px 14px}
+  .pain .p h4{font-size:13.5px;color:var(--ink);margin-bottom:5px;display:flex;gap:7px;align-items:center}
+  .pain .p h4 i{color:#ff7e7e;font-style:normal;font-size:15px}
+  .pain .p p{font-size:11.8px;color:var(--ink3);line-height:1.5}
+  .diagram{display:block;width:100%;height:auto}
+  .diagcap{display:flex;justify-content:space-between;gap:10px;margin-top:8px;flex-wrap:wrap}
+  .diagcap span{font-size:11.5px;color:var(--ink3)}
+  .diagcap b{color:var(--cyan)}
+  .dims{display:grid;grid-template-columns:repeat(3,1fr);gap:13px}
+  .dim{background:var(--card);border:1px solid var(--cardbd);border-radius:13px;padding:15px 16px;position:relative;overflow:hidden}
+  .dim::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent,var(--teal))}
+  .dim .dh{display:flex;align-items:baseline;gap:8px;margin-bottom:7px}
+  .dim .dh b{font-size:15px;color:var(--ink)}
+  .dim .dh em{font-style:normal;font-size:11px;letter-spacing:.08em;color:var(--accent,var(--teal));text-transform:uppercase}
+  .dim p{font-size:12.2px;color:var(--ink2);line-height:1.55}
+  .dim .src{margin-top:9px;font-size:10.8px;color:var(--ink3);border-top:1px dashed var(--line);padding-top:7px}
+  .dim .src b{color:var(--teal2);font-weight:600}
+  /* tech foundation */
+  .stack{display:grid;grid-template-columns:1.25fr 1fr;gap:16px}
+  .stackcard{border:1px solid var(--cardbd);border-radius:13px;padding:15px 16px;background:var(--card)}
+  .stackcard.fin{background:linear-gradient(150deg,rgba(52,226,160,.10),rgba(0,179,184,.05));border-color:rgba(52,226,160,.3)}
+  .stackcard h3{font-size:13.5px;color:var(--ink);margin-bottom:4px;display:flex;align-items:center;gap:8px}
+  .stackcard h3 .badge{font-size:10px;font-weight:700;letter-spacing:.06em;color:#06281f;background:var(--green);border-radius:5px;padding:2px 7px}
+  .stackcard h3 .badge.v{background:var(--violet);color:#fff}
+  .stackcard .sub{font-size:11px;color:var(--ink3);margin-bottom:11px}
+  .tags{display:flex;flex-wrap:wrap;gap:6px}
+  .tag{font-size:11px;color:var(--ink);background:rgba(255,255,255,.05);border:1px solid var(--cardbd);border-radius:7px;padding:4px 9px}
+  .tag.k{border-color:rgba(52,226,160,.4);color:#bff3dc}
+  .tag.v{border-color:rgba(123,92,255,.4);color:#cdbcff}
+  .cols{display:grid;grid-template-columns:1.05fr .95fr;gap:24px}
+  .ai-list{list-style:none;display:flex;flex-direction:column;gap:10px}
+  .ai-list li{display:flex;gap:11px;font-size:12.8px;color:var(--ink2)}
+  .ai-list li b{color:var(--ink)}
+  .ai-list .ic{flex:0 0 22px;height:22px;border-radius:7px;display:grid;place-items:center;
+    background:rgba(25,227,200,.12);border:1px solid rgba(25,227,200,.3);color:var(--teal2);font-size:12px;font-weight:700;margin-top:1px}
+  .eco{display:flex;flex-direction:column;gap:9px}
+  .eco .e{display:flex;gap:10px;align-items:flex-start;font-size:12.5px;color:var(--ink2)}
+  .eco .e .d{flex:0 0 8px;height:8px;border-radius:2px;margin-top:6px;background:var(--violet)}
+  .eco .e b{color:var(--ink)}
+  .eco .note{margin-top:6px;font-size:11.4px;color:var(--ink3);background:rgba(123,92,255,.08);
+    border:1px solid rgba(123,92,255,.28);border-radius:10px;padding:10px 12px}
+  .eco .note b{color:#b9a8ff}
+  .value{display:grid;grid-template-columns:repeat(2,1fr);gap:11px}
+  .value .v{display:flex;gap:11px;background:var(--card);border:1px solid var(--cardbd);border-radius:11px;padding:12px 14px;font-size:12.5px;color:var(--ink2)}
+  .value .v b{color:var(--ink)}
+  .value .v .k{flex:0 0 26px;height:26px;border-radius:8px;display:grid;place-items:center;
+    background:linear-gradient(135deg,rgba(0,179,184,.25),rgba(123,92,255,.25));
+    border:1px solid var(--cardbd);color:var(--teal2);font-weight:800;font-size:13px}
+  .metric{margin-top:13px;display:flex;gap:12px;flex-wrap:wrap}
+  .metric .m{flex:1;min-width:150px;background:linear-gradient(135deg,rgba(0,179,184,.12),rgba(43,196,243,.06));
+    border:1px solid var(--cardbd);border-radius:12px;padding:13px 15px}
+  .metric .m .big{font-size:23px;font-weight:800;color:var(--teal2)}
+  .metric .m .lbl{font-size:11.3px;color:var(--ink3);margin-top:3px}
+  .foot{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;
+    padding:16px 38px;border-top:1px solid var(--line);
+    background:linear-gradient(90deg,rgba(123,92,255,.07),rgba(0,179,184,.07))}
+  .foot .timeline{display:flex;gap:18px;flex-wrap:wrap;font-size:11.8px;color:var(--ink2)}
+  .foot .timeline b{color:var(--teal2)}
+  .foot .deadline{font-size:11.8px;color:#ffd27e;border:1px solid rgba(255,210,126,.4);
+    border-radius:999px;padding:6px 13px;background:rgba(255,210,126,.08)}
+  /* layered architecture */
+  .arch{display:grid;grid-template-columns:1.12fr 1fr;gap:20px;align-items:start}
+  .layers{display:flex;flex-direction:column}
+  .layer{border:1px solid var(--cardbd);border-radius:12px;padding:13px 15px}
+  .layer.reason{background:linear-gradient(150deg,rgba(123,92,255,.17),rgba(43,196,243,.06));border-color:rgba(123,92,255,.36)}
+  .layer.sem{background:linear-gradient(150deg,rgba(52,226,160,.12),rgba(0,179,184,.05));border-color:rgba(52,226,160,.3)}
+  .layer.shell{background:linear-gradient(150deg,rgba(43,196,243,.07),rgba(255,255,255,.012));border-color:rgba(43,196,243,.24)}
+  .layer.shell .lt{color:var(--ink2)} .layer.shell .lt em{color:#6f8a9b}
+  .layer.reason{box-shadow:0 0 0 1px rgba(123,92,255,.22)}
+  .layer .lt{font-size:14px;font-weight:800;color:var(--ink);display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+  .layer .lt em{font-style:normal;font-size:10px;letter-spacing:.08em;color:var(--ink3);text-transform:uppercase}
+  .layer .ld{font-size:11.6px;color:var(--ink2);margin-top:5px}
+  .layer .ld b{color:var(--ink)}
+  .layer .tags{margin-top:9px}
+  .maparrow{display:flex;align-items:center;justify-content:center;gap:9px;color:var(--teal2);font-size:10.6px;padding:8px 0}
+  .maparrow .ln{flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--teal2),transparent)}
+  .adv{display:flex;flex-direction:column;gap:10px}
+  .adv .a{display:flex;gap:10px;font-size:12.4px;color:var(--ink2)}
+  .adv .a b{color:var(--ink)}
+  .adv .a .x{flex:0 0 19px;height:19px;border-radius:6px;display:grid;place-items:center;margin-top:1px;
+    background:rgba(123,92,255,.16);border:1px solid rgba(123,92,255,.34);color:#cdbcff;font-size:11px;font-weight:800}
+  /* ── new components (README sync) ── */
+  .lead-quote{margin-top:16px;border-left:3px solid #ff8a4a;background:linear-gradient(90deg,rgba(255,138,74,.10),transparent);
+    border-radius:0 10px 10px 0;padding:11px 15px;font-size:13.5px;color:var(--ink);font-weight:600;line-height:1.55}
+  .lead-quote b{color:#ffb07a}
+  .probs{display:grid;grid-template-columns:repeat(3,1fr);gap:13px}
+  .prob{background:var(--card);border:1px solid var(--cardbd);border-radius:13px;padding:15px 16px;position:relative;overflow:hidden}
+  .prob::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:#ff7e7e}
+  .prob .ph{display:flex;align-items:baseline;gap:9px;margin-bottom:7px}
+  .prob .ph .no{font-size:20px;font-weight:800;color:#ff9b9b;line-height:1}
+  .prob .ph b{font-size:15px;color:var(--ink)}
+  .prob p{font-size:12.2px;color:var(--ink2);line-height:1.56}
+  .prob .ex{margin-top:9px;font-size:11px;color:var(--ink3);border-top:1px dashed var(--line);padding-top:7px}
+  .prob .ex b{color:#ffb3b3;font-weight:600}
+  .rootcause{margin-top:13px;font-size:11.6px;color:var(--ink3);background:rgba(255,126,126,.06);
+    border:1px solid rgba(255,126,126,.22);border-radius:10px;padding:10px 13px}
+  .rootcause b{color:#ff9b9b}
+  .why{display:grid;grid-template-columns:1fr 1.1fr;gap:16px;align-items:start}
+  .whycard{border:1px solid var(--cardbd);border-radius:13px;padding:14px 15px;background:var(--card)}
+  .whycard h4{font-size:12.5px;color:var(--ink2);margin-bottom:10px;letter-spacing:.02em;font-weight:600}
+  .whycard.can{background:linear-gradient(150deg,rgba(52,226,160,.08),transparent);border-color:rgba(52,226,160,.26)}
+  .can-tags{display:flex;flex-wrap:wrap;gap:7px}
+  .can-tags .t{font-size:11.5px;color:#bff3dc;background:rgba(52,226,160,.10);border:1px solid rgba(52,226,160,.3);border-radius:7px;padding:4px 10px}
+  .qlist{list-style:none;display:flex;flex-direction:column;gap:7px}
+  .qlist li{font-size:12.2px;color:var(--ink2);display:flex;gap:8px;line-height:1.45}
+  .qlist li::before{content:"?";flex:0 0 18px;height:18px;border-radius:5px;display:grid;place-items:center;
+    background:rgba(255,210,126,.12);border:1px solid rgba(255,210,126,.34);color:#ffd27e;font-size:11px;font-weight:800;margin-top:1px}
+  .twoability{font-size:12px;color:var(--ink2);background:rgba(43,196,243,.06);
+    border:1px solid rgba(43,196,243,.26);border-radius:10px;padding:11px 14px}
+  .twoability b{color:var(--ink)}
+  .cmp{display:grid;grid-template-columns:76px 1fr 1fr;gap:1px;background:var(--cardbd);
+    border:1px solid var(--cardbd);border-radius:13px;overflow:hidden}
+  .cmp>div{background:#091f2e;padding:9px 13px;font-size:12px;color:var(--ink2);display:flex;align-items:center;line-height:1.5}
+  .cmp .hd{font-weight:800;font-size:14px;color:var(--ink);gap:8px}
+  .cmp .hd.brain{background:rgba(25,227,200,.12)}
+  .cmp .hd.body{background:rgba(255,138,74,.12)}
+  .cmp .hd em{font-style:normal;font-size:10.5px;font-weight:600;letter-spacing:.06em;color:var(--ink3)}
+  .cmp .rl{font-size:11px;letter-spacing:.04em;color:var(--ink3);background:rgba(255,255,255,.025);font-weight:600}
+  .cmp .cb b{color:#9fe9dd} .cmp .cy b{color:#ffc59b}
+  .crossval{margin-top:13px;font-size:12px;color:var(--ink2);background:linear-gradient(90deg,rgba(25,227,200,.07),rgba(255,138,74,.07));
+    border:1px solid var(--cardbd);border-radius:10px;padding:11px 14px;line-height:1.55}
+  .crossval b{color:var(--ink)}
+  .bim{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .bim .b{border-radius:13px;padding:14px 15px}
+  .bim .b.toBrain{border:1px solid rgba(25,227,200,.32);background:linear-gradient(150deg,rgba(25,227,200,.09),transparent)}
+  .bim .b.toBody{border:1px solid rgba(255,138,74,.32);background:linear-gradient(150deg,rgba(255,138,74,.09),transparent)}
+  .bim .b h4{font-size:13.5px;color:var(--ink);margin-bottom:6px;display:flex;align-items:center;gap:7px}
+  .bim .b p{font-size:12px;color:var(--ink2);line-height:1.56}
+  .bim .b p b{color:var(--ink)}
+  .corr{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--cardbd);
+    border:1px solid var(--cardbd);border-radius:12px;overflow:hidden;margin-top:12px}
+  .corr>div{background:#091f2e;padding:8px 12px;font-size:11.8px;color:var(--ink2);line-height:1.5}
+  .corr .hd{font-weight:800;font-size:12.5px;color:var(--ink)}
+  .corr .hd.brain{background:rgba(25,227,200,.12)} .corr .hd.body{background:rgba(255,138,74,.12)}
+  .corr .cl b{color:#9fe9dd} .corr .cr b{color:#ffc59b}
+  .cycbar{text-align:center;font-size:11.5px;font-weight:700;color:#9fe0f5;background:rgba(43,196,243,.08);
+    border:1px solid rgba(43,196,243,.3);border-radius:999px;padding:7px 14px;margin-bottom:10px}
+  .cyc{display:grid;grid-template-columns:1fr 120px 1fr;gap:10px;align-items:stretch}
+  .cyc .node{border:1px solid var(--cardbd);border-radius:12px;padding:13px;text-align:center;display:flex;flex-direction:column;justify-content:center}
+  .cyc .node.body{background:linear-gradient(150deg,rgba(255,138,74,.10),transparent);border-color:rgba(255,138,74,.3)}
+  .cyc .node.brain{background:linear-gradient(150deg,rgba(25,227,200,.10),transparent);border-color:rgba(25,227,200,.34)}
+  .cyc .node b{font-size:13.5px;color:var(--ink)}
+  .cyc .node span{font-size:10.5px;color:var(--ink3);margin-top:4px}
+  .cyc .mid{display:flex;flex-direction:column;justify-content:center;gap:4px;font-size:10px;color:var(--teal2);text-align:center;line-height:1.4}
+  .cyclabels{display:flex;justify-content:space-between;gap:10px;margin-top:10px;flex-wrap:wrap}
+  .cyclabels span{font-size:11px;color:var(--ink3)}
+  .cyclabels b{color:var(--teal2)}
+  .riskwhere{display:grid;grid-template-columns:repeat(3,1fr);gap:11px}
+  .riskwhere .r{background:var(--card);border:1px solid var(--cardbd);border-radius:11px;padding:12px 13px;font-size:12px;color:var(--ink2);line-height:1.5}
+  .riskwhere .r b{display:block;color:var(--ink);font-size:13px;margin-bottom:4px}
+  .shift{margin-top:13px;text-align:center;font-size:13px;font-weight:700;color:var(--ink);
+    background:linear-gradient(90deg,rgba(123,92,255,.10),rgba(52,226,160,.10));border:1px solid var(--cardbd);border-radius:10px;padding:11px}
+  .shift b{color:var(--teal2)}
+  .ladder{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+  .ladder .lv{border:1px solid var(--cardbd);border-radius:12px;padding:13px 13px 14px;background:var(--card);position:relative;overflow:hidden}
+  .ladder .lv::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--lc,var(--teal))}
+  .ladder .lv .lc{font-size:11px;font-weight:800;letter-spacing:.12em;color:var(--lc,var(--teal2))}
+  .ladder .lv b{display:block;font-size:14.5px;color:var(--ink);margin:6px 0 1px}
+  .ladder .lv em{font-style:normal;font-size:9.5px;color:var(--ink3);letter-spacing:.07em;text-transform:uppercase}
+  .ladder .lv p{font-size:10.8px;color:var(--ink3);margin-top:7px;line-height:1.45}
+  .advlist{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:6px}
+  .advlist .a{display:flex;gap:9px;font-size:12px;color:var(--ink2);background:var(--card);border:1px solid var(--cardbd);border-radius:10px;padding:10px 12px;line-height:1.5}
+  .advlist .a b{color:var(--ink)}
+  .advlist .a .dot{flex:0 0 7px;height:7px;border-radius:2px;margin-top:6px;background:var(--teal2)}
+  @media print{ body{padding:0;background:#04101c} .page{border:none;border-radius:0;box-shadow:none;width:100%} }
+  @media(max-width:720px){
+    .pain,.dims,.value,.stack,.probs,.bim,.riskwhere{grid-template-columns:1fr 1fr}
+    .cols,.why,.advlist,.cyc,.corr{grid-template-columns:1fr} h1{font-size:30px}
+    .ladder{grid-template-columns:repeat(2,1fr)}
+    .cmp{grid-template-columns:60px 1fr 1fr}
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="top">
+    <div class="brand">
+      <span class="siemens">SIEMENS</span>
+      <small>第一届自主建筑创新大赛 · 智建未来 · 自主创新</small>
+    </div>
+    <div class="stamp">参赛方案 · 一页纸概念稿</div>
+  </div>
+
+  <div class="hero">
+    <span class="kicker">行业应用创新 · 数字赋能创新 · 生态协同创新 · 节能增效</span>
+    <h1>数据中心 · 数字认知底座
+      <span class="en">Data Center Digital Cognitive Foundation · 一图统万象</span>
+    </h1>
+    <p class="lede">把数据中心彼此割裂的 BMS / DCIM / 动环 / EMS / 资产 / 工单等系统,<b>统一为一张知识图谱</b>,
+      让数据从"采集与展示"升级为<b>可关联、可确定性推理、可自主决策</b>的认知底座。方案原生构建于西门子
+      <b>FIN Framework</b>(J2 Innovations,西门子全资公司),其 <b>Folio · Haystack 语义模型</b>即知识图谱;
+      核心推理由<b>确定性内核</b>完成,<b>AI 仅作前期数据梳理与组织问答的轻量外壳,不进入核心决策回路</b>——
+      支撑数据中心从"看得见"走向"会思考、能自主"。</p>
+    <div class="lead-quote">我们解决的不是数据孤岛问题,而是数据中心最大的<b>经营风险</b>——<b>风险看不见、影响算不清、投入不敢省</b>。知识图谱、确定性推理、CFD、数字孪生,都是解决这三件事的<b>手段</b>,而非主角。</div>
+    <div class="chips">
+      <span class="chip base">技术底座 · <b>Siemens FIN Framework + Folio/Haystack</b>(本项目品牌化为 hetan)</span>
+      <span class="chip">认知底座 · <b>🧠 认知大脑 westack-core + 🧍 孪生身体 We3D</b></span>
+      <span class="chip">核心 · <b>确定性推理 + 确定性 CFD/物理仿真(AI 不入核心回路)</b></span>
+      <span class="chip">资产复用 · <b>BIM / IFC 一次导入 · 双脑共用</b></span>
+      <span class="chip track">参赛身份 · 合作伙伴 / 集成商团队</span>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h2>核心问题 · 风险看不见 · 影响算不清 · 投入不敢省</h2>
+    <p style="font-size:12.5px;color:var(--ink2);margin:-4px 0 14px">数据中心每天都在面对三个根本问题——它们不是技术问题,而是<b style="color:var(--ink)">经营问题</b>。</p>
+    <div class="probs">
+      <div class="prob">
+        <div class="ph"><span class="no">①</span><b>风险看不见</b></div>
+        <p>探头看到的是<b style="color:var(--ink)">点</b>,真实世界是连续的<b style="color:var(--ink)">场</b>;热点可能正在形成,数据却仍显示"一切正常"。</p>
+        <div class="ex">三个温度探头都读 24°C 看似正常,探头照不到的机柜顶 / 冷热通道夹缝里,可能正憋着一个 <b>38°C 热点</b>。</div>
+      </div>
+      <div class="prob">
+        <div class="ph"><span class="no">②</span><b>影响算不清</b></div>
+        <p>一个 UPS / CRAC / PDU 故障,到底会影响<b style="color:var(--ink)">哪些机柜</b>、波及<b style="color:var(--ink)">哪些业务</b>、造成<b style="color:var(--ink)">多少损失</b>?</p>
+        <div class="ex">现有系统通常答不上来——只有一堆告警,<b>没有一条影响链</b>。</div>
+      </div>
+      <div class="prob">
+        <div class="ph"><span class="no">③</span><b>投入不敢省</b></div>
+        <p>看不清真实风险,运维只能<b style="color:var(--ink)">防御性投入</b>:不敢提温、不敢释放冗余、不敢延后扩容。</p>
+        <div class="ex">最终用<b>更多设备、更多能耗、更多投资</b>去覆盖未知风险。</div>
+      </div>
+    </div>
+    <svg class="diagram" style="margin-top:14px" viewBox="0 0 920 156" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="点采样表征不了连续场:三个探头读24度,夹缝里藏着38度热点">
+      <defs>
+        <radialGradient id="hotpt" cx="50%" cy="50%" r="60%">
+          <stop offset="0%" stop-color="#ff6a3a" stop-opacity=".85"/><stop offset="100%" stop-color="#ff6a3a" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <rect x="36" y="22" width="600" height="100" rx="11" fill="rgba(0,179,184,.05)" stroke="rgba(43,196,243,.22)"/>
+      <ellipse cx="345" cy="92" rx="150" ry="26" fill="url(#hotpt)"/>
+      <text x="345" y="97" text-anchor="middle" font-family="Noto Sans CJK SC, sans-serif" font-size="14" font-weight="800" fill="#ffd9cf">▒ 38° 隐藏热点 ▒</text>
+      <g font-family="Noto Sans CJK SC, sans-serif" text-anchor="middle">
+        <g><circle cx="150" cy="58" r="7" fill="#0a2233" stroke="#2bc4f3" stroke-width="2.4"/><circle cx="150" cy="58" r="2.6" fill="#2bc4f3"/><text x="150" y="46" font-size="13" font-weight="800" fill="#9fe0f5">24°</text></g>
+        <g><circle cx="336" cy="58" r="7" fill="#0a2233" stroke="#2bc4f3" stroke-width="2.4"/><circle cx="336" cy="58" r="2.6" fill="#2bc4f3"/><text x="336" y="46" font-size="13" font-weight="800" fill="#9fe0f5">24°</text></g>
+        <g><circle cx="522" cy="58" r="7" fill="#0a2233" stroke="#2bc4f3" stroke-width="2.4"/><circle cx="522" cy="58" r="2.6" fill="#2bc4f3"/><text x="522" y="46" font-size="13" font-weight="800" fill="#9fe0f5">24°</text></g>
+      </g>
+      <text x="50" y="113" font-family="Noto Sans CJK SC, sans-serif" font-size="11" fill="#7d99ab">点采样 · 探头都读"正常"——数据说「没事」,真实却「有事」</text>
+      <text x="668" y="50" font-family="Noto Sans CJK SC, sans-serif" font-size="13" font-weight="800" fill="#eaf6ff">⇒ 把稀疏点还原成</text>
+      <text x="668" y="70" font-family="Noto Sans CJK SC, sans-serif" font-size="13" font-weight="800" fill="#19e3c8">三维物理场</text>
+      <text x="668" y="94" font-family="Noto Sans CJK SC, sans-serif" font-size="11" fill="#a8c3d4">才找得到真答案:热点在哪 ·</text>
+      <text x="668" y="111" font-family="Noto Sans CJK SC, sans-serif" font-size="11" fill="#a8c3d4">哪个送风口没够到 · 影响哪几台设备</text>
+    </svg>
+    <div class="diagcap">
+      <span>① 探头是<b>点采样</b>,照不到机柜顶 / 冷热通道夹缝</span>
+      <span>② 真实温度是<b>连续场</b>,热点藏在点与点之间</span>
+      <span>③ 只有<b>仿真还原三维物理场</b>,才测得到测不到的真相</span>
+    </div>
+    <div class="rootcause">▸ <b>技术根因</b> · 数据散落于多个系统 · 缺少统一语义关系 · 缺少跨系统推理能力 · 缺少真实物理场重建能力。</div>
+  </div>
+
+  <div class="sec">
+    <h2>为什么已有 BMS / DCIM 仍然解决不了</h2>
+    <div class="why">
+      <div class="whycard can">
+        <h4>现有系统能做到 —— 但只到"看见"为止</h4>
+        <div class="can-tags">
+          <span class="t">✓ 采集数据</span><span class="t">✓ 展示数据</span>
+          <span class="t">✓ 告警通知</span><span class="t">✓ 历史查询</span>
+        </div>
+      </div>
+      <div class="whycard">
+        <h4>却仍回答不了这些<b style="color:var(--ink)">经营问题</b></h4>
+        <ul class="qlist">
+          <li>如果 CRAC-3 故障,会影响哪些业务?</li>
+          <li>哪个热点正在形成、却还没被探头发现?</li>
+          <li>哪台设备最值得优先维护?还能安全增加多少 IT 负载?</li>
+          <li>是否真的需要扩建?</li>
+        </ul>
+      </div>
+    </div>
+    <div class="twoability" style="margin-top:13px">▸ 这些问题需要的不是"展示数据",而是两种<b>认知能力</b>:
+      ① <b>认知推理能力(算关系)</b> —— 🧠 认知大脑;② <b>物理推演能力(算场)</b> —— 🧍 孪生身体。</div>
+  </div>
+
+  <div class="sec">
+    <h2>核心理念 · 一图统万象:任意维度 · 跨维关联 · 统一认知</h2>
+    <svg class="diagram" viewBox="0 0 1000 640" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="FIN Folio Haystack 知识图谱认知底座与六维关系">
+      <defs>
+        <radialGradient id="core" cx="50%" cy="50%" r="60%">
+          <stop offset="0%" stop-color="#1ff0d2"/><stop offset="55%" stop-color="#00b3b8"/><stop offset="100%" stop-color="#0a6f86"/>
+        </radialGradient>
+        <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#2bc4f3"/><stop offset="100%" stop-color="#7b5cff"/>
+        </linearGradient>
+        <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+        <style>
+          .nlabel{font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",sans-serif;}
+          .dim-t{font-size:18px;font-weight:800;fill:#eaf6ff}
+          .dim-e{font-size:10.5px;letter-spacing:.12em;fill:#9fe9dd;text-transform:uppercase}
+          .dim-d{font-size:11px;fill:#a8c3d4}
+          .ban{font-size:12.5px;font-weight:700;fill:#cfeaf5;letter-spacing:.04em}
+          .ban-s{font-size:10.5px;fill:#7d99ab}
+        </style>
+      </defs>
+
+      <rect x="190" y="14" width="620" height="40" rx="20" fill="rgba(25,227,200,.08)" stroke="rgba(25,227,200,.35)"/>
+      <text x="500" y="33" text-anchor="middle" class="nlabel ban">确定性推理内核 · OWL-RL 前向推理 · 真值维护 · 可解释(westack-core)</text>
+      <text x="500" y="48" text-anchor="middle" class="nlabel ban-s">根因 · 影响传播 · 能效 · 预测 —— 确定性推导,可重算可审计;AI 不入核心回路</text>
+
+      <g stroke="url(#ring)" stroke-width="2.4" opacity=".62">
+        <line x1="500" y1="320" x2="500" y2="150"/><line x1="500" y1="320" x2="690" y2="232"/>
+        <line x1="500" y1="320" x2="690" y2="408"/><line x1="500" y1="320" x2="500" y2="490"/>
+        <line x1="500" y1="320" x2="310" y2="408"/><line x1="500" y1="320" x2="310" y2="232"/>
+      </g>
+      <polygon points="500,150 690,232 690,408 500,490 310,408 310,232" fill="none" stroke="rgba(120,200,220,.22)" stroke-width="1.4" stroke-dasharray="5 7"/>
+
+      <circle cx="500" cy="320" r="82" fill="url(#core)" filter="url(#glow)"/>
+      <circle cx="500" cy="320" r="82" fill="none" stroke="#bfffe9" stroke-width="1.5" opacity=".5"/>
+      <text x="500" y="306" text-anchor="middle" class="nlabel" font-size="17" font-weight="800" fill="#04241f">FIN 语义图谱</text>
+      <text x="500" y="325" text-anchor="middle" class="nlabel" font-size="12" font-weight="700" fill="#063a31">Folio · Haystack</text>
+      <text x="500" y="344" text-anchor="middle" class="nlabel" font-size="11" font-weight="700" fill="#063a31">认知底座</text>
+
+      <g class="nlabel">
+        <circle cx="500" cy="150" r="13" fill="#0a2233" stroke="#2bc4f3" stroke-width="2.5"/><circle cx="500" cy="150" r="4.5" fill="#2bc4f3"/>
+        <text x="500" y="108" text-anchor="middle" class="dim-t">空间关系</text>
+        <text x="500" y="123" text-anchor="middle" class="dim-e">Spatial</text>
+        <text x="500" y="92" text-anchor="middle" class="dim-d">3D 数字孪生 · BIM</text>
+      </g>
+      <g class="nlabel">
+        <circle cx="690" cy="232" r="13" fill="#0a2233" stroke="#19e3c8" stroke-width="2.5"/><circle cx="690" cy="232" r="4.5" fill="#19e3c8"/>
+        <text x="715" y="222" class="dim-t">系统关系</text><text x="715" y="238" class="dim-e">System</text>
+        <text x="715" y="206" class="dim-d">供电 · 制冷 · 网络拓扑</text>
+      </g>
+      <g class="nlabel">
+        <circle cx="690" cy="408" r="13" fill="#0a2233" stroke="#34e2a0" stroke-width="2.5"/><circle cx="690" cy="408" r="4.5" fill="#34e2a0"/>
+        <text x="715" y="404" class="dim-t">能耗关系</text><text x="715" y="420" class="dim-e">Energy</text>
+        <text x="715" y="438" class="dim-d">负载 · 制冷 · PUE</text>
+      </g>
+      <g class="nlabel">
+        <circle cx="500" cy="490" r="13" fill="#0a2233" stroke="#2bc4f3" stroke-width="2.5"/><circle cx="500" cy="490" r="4.5" fill="#2bc4f3"/>
+        <text x="500" y="528" text-anchor="middle" class="dim-t">运维关系</text>
+        <text x="500" y="544" text-anchor="middle" class="dim-e">O &amp; M</text>
+        <text x="500" y="562" text-anchor="middle" class="dim-d">告警 · 工单 · 排程 · SOP</text>
+      </g>
+      <g class="nlabel">
+        <circle cx="310" cy="408" r="13" fill="#0a2233" stroke="#7b5cff" stroke-width="2.5"/><circle cx="310" cy="408" r="4.5" fill="#7b5cff"/>
+        <text x="285" y="404" text-anchor="end" class="dim-t">业务关系</text><text x="285" y="420" text-anchor="end" class="dim-e">Business</text>
+        <text x="285" y="438" text-anchor="end" class="dim-d">业务 · IT负载 · SLA</text>
+      </g>
+      <g class="nlabel">
+        <circle cx="310" cy="232" r="13" fill="#0a2233" stroke="#9b8bff" stroke-width="2.5"/><circle cx="310" cy="232" r="4.5" fill="#9b8bff"/>
+        <text x="285" y="222" text-anchor="end" class="dim-t">知识关系</text><text x="285" y="238" text-anchor="end" class="dim-e">Knowledge</text>
+        <text x="285" y="206" text-anchor="end" class="dim-d">手册 · 失效案例 · 经验</text>
+      </g>
+
+      <g class="nlabel">
+        <circle cx="866" cy="120" r="12" fill="none" stroke="rgba(159,233,221,.55)" stroke-width="2" stroke-dasharray="3 4"/>
+        <text x="866" y="125" text-anchor="middle" font-size="15" font-weight="800" fill="#9fe9dd">+</text>
+        <text x="866" y="150" text-anchor="middle" class="dim-d" fill="#9fe9dd">维度可扩展</text>
+        <text x="866" y="165" text-anchor="middle" class="dim-e" fill="#7d99ab">+N more</text>
+      </g>
+      <rect x="196" y="590" width="608" height="38" rx="19" fill="rgba(43,196,243,.07)" stroke="rgba(43,196,243,.32)"/>
+      <text x="500" y="608" text-anchor="middle" class="nlabel ban">FIN 连接层 · BACnet / KNX / Modbus / OPC / MQTT / Edge2Cloud</text>
+      <text x="500" y="622" text-anchor="middle" class="nlabel ban-s">西门子产品 + 第三方设备统一打 Haystack 标签入图,同图共治</text>
+    </svg>
+    <div class="diagcap">
+      <span>① Haystack <b>tag + ref</b> 即"节点+带语义的边",天然是知识图谱</span>
+      <span>② 多维关系共享<b>同一张 Folio 图</b>,维度可扩展、跨维度可溯</span>
+      <span>③ 上层<b>确定性内核</b>沿图推理,下层 FIN 多协议连接器统一入图</span>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h2>认知底座的两个半球 · 🧠 认知大脑 + 🧍 孪生身体</h2>
+    <p style="font-size:12.5px;color:var(--ink2);margin:-4px 0 13px">认知底座 = <b style="color:var(--ink)">认知大脑 + 孪生身体</b>——两个<b style="color:var(--ink)">确定性</b>半球,共享同一张 Folio 图,互为感知与验证。</p>
+    <div class="cmp">
+      <div class="rl"></div>
+      <div class="hd brain">🧠 认知大脑 <em>westack-core · 算关系</em></div>
+      <div class="hd body">🧍 孪生身体 <em>We3D · 算物理</em></div>
+
+      <div class="rl">计算</div>
+      <div class="cb">离散符号推理(<b>关系</b>)</div>
+      <div class="cy">连续物理仿真(<b>场</b>)</div>
+
+      <div class="rl">回答</div>
+      <div class="cb">是什么 · 为什么 · <b>谁受影响</b></div>
+      <div class="cy"><b>如果…会怎样</b>(what-if)</div>
+
+      <div class="rl">引擎</div>
+      <div class="cb">确定性推理内核(<b>可固化</b>)</div>
+      <div class="cy">确定性仿真引擎(<b>物理 + CFD</b>)</div>
+
+      <div class="rl">能力</div>
+      <div class="cb">根因 / 影响 / 能效 / 预测 / 问答</div>
+      <div class="cy">故障推演 / 容量规划 / 制冷优化 / 应急演练 / 物理直推</div>
+
+      <div class="rl">产出</div>
+      <div class="cb"><b>可解释</b>的派生事实</div>
+      <div class="cy"><b>可溯源</b>的三维推演</div>
+    </div>
+    <div class="crossval">▸ <b>互为验证</b> · 大脑推出"CRAC-3 失效波及 8 个机柜",身体 CFD 仿真确认热点正落在这 8 个——<b>推理与仿真互相印证,而非各说各话</b>。两个半球都确定性、可固化、<b>AI 不入核心回路</b>。</div>
+  </div>
+
+  <div class="sec">
+    <h2>BIM · 从设计资产到运营孪生(一次导入 · 双脑共用)</h2>
+    <p style="font-size:12.5px;color:var(--ink2);margin:-4px 0 13px">数据中心在设计 / 建造阶段已产出 <b style="color:var(--ink)">BIM</b>(完整三维几何 + 设备 / 空间 / 系统的结构化属性),却常"竣工即沉睡"。本方案以 <b style="color:var(--ink)">IFC</b> 开放标准一次导入,<b style="color:var(--ink)">同时点亮两个半球</b>。</p>
+    <div class="bim">
+      <div class="b toBrain">
+        <h4>🧠 → 认知大脑</h4>
+        <p>构件 / 空间 / 系统连接解析为 Haystack <b>site / equip / def + ref</b>,<b>冷启动</b>图谱实体与关系,免去从零手工建模。</p>
+      </div>
+      <div class="b toBody">
+        <h4>🧍 → 孪生身体</h4>
+        <p>三维几何直接成为 We3D 场景,<b>site→floor→room→机列→机柜→U位</b> 层级与真实坐标一并继承。</p>
+      </div>
+    </div>
+    <div class="twoability" style="margin-top:13px">▸ <b>业务价值</b> · 复用设计资产、无需重建模型——<b>交付更快、成本更低</b>;让一份"建完就废"的 BIM,变成<b>持续在用的运营认知底座</b>。</div>
+  </div>
+
+  <div class="sec">
+    <h2>关系维度 · 可按需持续扩展(以下为代表性六类)</h2>
+    <div class="dims">
+      <div class="dim" style="--accent:#2bc4f3">
+        <div class="dh"><b>空间关系</b><em>Spatial</em></div>
+        <p>site→floor→room→机列→机柜→U位→equip 的层级。BIM 导入生成 3D 数字孪生,设备状态实时映射,告警在三维空间精准定位。</p>
+        <div class="src">实现 · <b>Haystack site/equip 模型 + 3D We3D 可视化</b></div>
+      </div>
+      <div class="dim" style="--accent:#19e3c8">
+        <div class="dh"><b>系统关系</b><em>System</em></div>
+        <p>供电链(市电·变压器·UPS·配电·PDU)、制冷链(冷源·管路·末端·冷热通道)、网络拓扑的连接与馈送关系。</p>
+        <div class="src">实现 · <b>Haystack ref 关系 + FIN 连接器点位</b></div>
+      </div>
+      <div class="dim" style="--accent:#7b5cff">
+        <div class="dh"><b>业务关系</b><em>Business</em></div>
+        <p>业务系统 ↔ IT 负载 ↔ 基础设施的承载与依赖,标注关键设备与 SLA,把"基础设施异常"翻译为"业务影响"。</p>
+        <div class="src">实现 · <b>自定义 def 本体 + 关键设备依赖图</b></div>
+      </div>
+      <div class="dim" style="--accent:#34e2a0">
+        <div class="dh"><b>能耗关系</b><em>Energy</em></div>
+        <p>负载·制冷·配电·能耗的因果链,关联历史趋势实时核算 PUE 与能效,定位能耗异常与节能空间。</p>
+        <div class="src">实现 · <b>FIN energyExt + hisKit 趋势 + Sparks + Simcenter CFD</b></div>
+      </div>
+      <div class="dim" style="--accent:#2bc4f3">
+        <div class="dh"><b>运维关系</b><em>O&amp;M</em></div>
+        <p>告警 → 根因 → 工单 → 排程 → SOP 的闭环关系,沉淀维护履历与处置经验,驱动 CMMS 工单流转。</p>
+        <div class="src">实现 · <b>FIN 告警/规则/排程 + CMMS 工单</b></div>
+      </div>
+      <div class="dim" style="--accent:#9b8bff">
+        <div class="dh"><b>知识关系</b><em>Knowledge</em></div>
+        <p>设备手册、失效案例、专家经验与 SOP 结构化为知识节点,与设备、告警互链,供推理内核引用、问答取材。</p>
+        <div class="src">实现 · <b>知识图谱扩展 + 文档解析(westack)</b></div>
+      </div>
+    </div>
+    <div style="margin-top:13px;font-size:11.6px;color:var(--ink3);background:rgba(123,92,255,.07);border:1px solid rgba(123,92,255,.24);border-radius:10px;padding:10px 13px">
+      ▸ <b style="color:#b9a8ff">维度开放可扩展</b> · 以上六类为代表;新增维度<b>无需改库</b>——在 Haystack 本体中追加 def 与 ref 标签即可,如 安防关系 / 网络关系 / 碳排关系 / 供应链关系 / 合规关系 … 按场景持续生长。
+    </div>
+  </div>
+
+  <div class="sec">
+    <h2>技术底座 · 原生构建于 Siemens FIN Framework</h2>
+    <div class="stack">
+      <div class="stackcard fin">
+        <h3>FIN Framework 原生能力 <span class="badge">SIEMENS · J2 INNOVATIONS</span></h3>
+        <div class="sub">浏览器化、Haystack 语义建模、易工程化——西门子 Desigo Optic BMS 亦构建于 FIN。</div>
+        <div class="tags">
+          <span class="tag k">Folio Haystack 语义库</span><span class="tag k">Axon 编程</span>
+          <span class="tag k">Sparks 分析 / 规则引擎</span><span class="tag k">energyExt 能源 / 电价</span>
+          <span class="tag k">告警 / 排程 / 历史趋势</span><span class="tag k">Siemens 2D 图形</span>
+          <span class="tag k">连接器 BACnet·KNX·Modbus·OPC·MQTT</span><span class="tag k">Edge2Cloud</span>
+          <span class="tag k">集群 / 高可用</span>
+        </div>
+      </div>
+      <div class="stackcard">
+        <h3>我们的增量层 <span class="badge v">本团队自研</span></h3>
+        <div class="sub">在 FIN 之上补齐"确定性图推理 + 三维孪生 + 轻量 AI 外壳"三块能力。</div>
+        <div class="tags">
+          <span class="tag v">确定性推理内核 OWL-RL / 真值维护</span><span class="tag v">置信 + 溯源 + explain() 可审计</span>
+          <span class="tag v">最短路径 / 子图 / PPR 多跳</span><span class="tag v">可扩展多维本体(def)</span>
+          <span class="tag v">根因 / 影响传播 / 能效推导</span><span class="tag v">3D 数字孪生 We3D</span>
+          <span class="tag v">CMMS 运维闭环</span><span class="tag v">AI 薄壳:数据梳理 + 组织问答(门控)</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h2>🧠 认知大脑 · 三层认知架构 · 推理固化,AI 仅作外壳</h2>
+    <div class="arch">
+      <div class="layers">
+        <div class="layer shell">
+          <div class="lt">① 交互层 · AI 薄壳<em>thin · non-core</em></div>
+          <div class="ld">仅做<b>前期数据逻辑梳理</b>(抽取候选→门控入图)与<b>自然语言组织问答</b>;<b>不参与核心推理、不直写可信事实</b>。</div>
+        </div>
+        <div class="maparrow"><span class="ln"></span>只递交候选 / 取回结果 —— 经验证门控<span class="ln"></span></div>
+        <div class="layer reason">
+          <div class="lt">② 确定性推理内核 · westack-core<em>deterministic · 可固化</em></div>
+          <div class="ld">关系是<b>一等边</b>;OWL 2 RL 前向推理 + 真值维护,确定、可重算、可解释——<b>不执行动态代码、无代码注入</b>。</div>
+          <div class="tags">
+            <span class="tag v">inverse · symmetric · transitive · functional</span>
+            <span class="tag v">属性链:故障传播 / 包含 / 服务</span>
+            <span class="tag v">置信 + 溯源 + explain()</span>
+            <span class="tag v">真值维护(可重算 · 自愈)</span>
+            <span class="tag v">最短路径 / BFS / PPR 多跳</span>
+          </div>
+        </div>
+        <div class="maparrow"><span class="ln"></span>映射 / 同步 · Haystack tag + ref → 一等边<span class="ln"></span></div>
+        <div class="layer sem">
+          <div class="lt">③ 语义图谱底座 · FIN Folio · Haystack<em>siemens platform</em></div>
+          <div class="ld">标准化开放本体:连接器把设备/点位打<b>标签</b>入库,负责"是什么、属于谁"。</div>
+          <div class="tags">
+            <span class="tag k">marker 标签分类</span><span class="tag k">ref 关系</span>
+            <span class="tag k">def 本体 · 对齐 Brick</span><span class="tag k">多协议连接器</span>
+          </div>
+        </div>
+      </div>
+      <div class="adv">
+        <div class="a"><span class="x">固</span><span><b>推理固化</b> · 核心推导走固化的确定性内核,不执行动态代码、无代码注入;同样输入必得同样结论。</span></div>
+        <div class="a"><span class="x">算</span><span><b>可重算自愈</b> · 真值维护让"派生事实 = 断言事实 + 本体"成纯函数,前提一变即整体重算。</span></div>
+        <div class="a"><span class="x">释</span><span><b>可解释可审计</b> · 每条派生事实带置信与溯源,explain() 还原推导链,满足安全攸关审计。</span></div>
+        <div class="a"><span class="x">门</span><span><b>AI 关在门外</b> · 外部抽取 / LLM 候选先进隔离区,验证通过才入图;AI 只做梳理与问答,不进决策回路。</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h2>🧍 孪生身体 · We3D 数字孪生 · 感知 · 重建 · 推演</h2>
+    <p style="font-size:12.5px;color:var(--ink2);margin:-4px 0 14px">孪生身体不是图谱的"展示页",而是与大脑对等的另一个确定性半球:它<b style="color:var(--ink)">实时镜像物理世界</b>(感知)、<b style="color:var(--ink)">沿物理规律推演 what-if</b>(推演),并把结果回灌大脑——<b style="color:var(--ink)">所见即可溯,推演即可证</b>。</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px">
+      <!-- Panel A: 报警联动 -->
+      <div style="border:1px solid var(--cardbd);border-radius:13px;padding:14px 15px;background:var(--card)">
+        <div style="font-size:12.5px;font-weight:800;color:var(--ink);margin-bottom:6px;display:flex;align-items:center;gap:8px"><span style="width:9px;height:9px;border-radius:2px;background:#ff6b6b;box-shadow:0 0 8px #ff6b6b"></span>感知层 · 报警联动 · 互动 · 定位</div>
+        <svg class="diagram" viewBox="0 0 360 248" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="报警联动与三维定位">
+          <defs>
+            <filter id="rglow_a" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+            <g id="rk_a">
+              <path d="M0,0 L20,-10 L40,0 L20,10 Z" fill="#1b4a5e" stroke="#2bc4f3" stroke-opacity=".3"/>
+              <path d="M0,0 L20,10 L20,46 L0,36 Z" fill="#0e3344" stroke="#2bc4f3" stroke-opacity=".18"/>
+              <path d="M40,0 L20,10 L20,46 L40,36 Z" fill="#0a2636" stroke="#2bc4f3" stroke-opacity=".18"/>
+              <path d="M38,7 L22,16 M38,13 L22,22 M38,19 L22,28 M38,25 L22,34" stroke="#2bc4f3" stroke-opacity=".22" stroke-width="1"/>
+            </g>
+            <g id="rkA_a">
+              <path d="M0,0 L20,-10 L40,0 L20,10 Z" fill="#6e1f1f" stroke="#ff7a7a" stroke-width="1.4"/>
+              <path d="M0,0 L20,10 L20,46 L0,36 Z" fill="#4a1414" stroke="#ff7a7a" stroke-opacity=".6"/>
+              <path d="M40,0 L20,10 L20,46 L40,36 Z" fill="#3a0f0f" stroke="#ff7a7a" stroke-opacity=".6"/>
+            </g>
+          </defs>
+          <polygon points="172,70 308,133 172,196 36,133" fill="rgba(0,179,184,.06)" stroke="rgba(43,196,243,.22)"/>
+          <use href="#rk_a" transform="translate(128,94)"/>
+          <use href="#rk_a" transform="translate(162,111)"/>
+          <use href="#rk_a" transform="translate(106,124)"/>
+          <use href="#rkA_a" transform="translate(140,141)" filter="url(#rglow_a)"/>
+          <use href="#rk_a" transform="translate(174,158)"/>
+          <g stroke="#2bc4f3" stroke-width="1.6" stroke-dasharray="4 4" opacity=".85" fill="none">
+            <path d="M160,136 C226,108 266,90 290,84"/>
+            <path d="M160,139 C248,132 278,126 300,126"/>
+            <path d="M160,143 C238,174 278,180 290,178"/>
+          </g>
+          <g class="nlabel">
+            <circle cx="298" cy="84" r="9" fill="#0a2233" stroke="#19e3c8" stroke-width="2"/><text x="311" y="88" font-size="10.5" fill="#a8c3d4">供电链</text>
+            <circle cx="310" cy="126" r="9" fill="#0a2233" stroke="#34e2a0" stroke-width="2"/><text x="323" y="130" font-size="10.5" fill="#a8c3d4">制冷链</text>
+            <circle cx="298" cy="178" r="9" fill="#0a2233" stroke="#7b5cff" stroke-width="2"/><text x="311" y="182" font-size="10.5" fill="#a8c3d4">业务</text>
+          </g>
+          <g>
+            <path d="M160,118 L153,102 L167,102 Z" fill="#ff7a7a"/>
+            <circle cx="160" cy="98" r="6" fill="#ff5a5a" stroke="#ffd0d0" stroke-width="1.3"/>
+          </g>
+          <g class="nlabel" font-weight="700">
+            <text x="140" y="212" text-anchor="middle" font-size="10.5" fill="#ff9b9b">● 报警:着色 / 闪烁</text>
+            <text x="228" y="70" font-size="10.5" fill="#9fe0f5">点击穿透</text>
+            <text x="176" y="92" font-size="10.5" fill="#ffb3b3">定位</text>
+          </g>
+          <text x="172" y="234" text-anchor="middle" class="nlabel" font-size="10" fill="#7d99ab">园区 ▸ 机房 ▸ 机列 ▸ 机柜 ▸ U位</text>
+        </svg>
+        <ul class="ai-list" style="gap:8px">
+          <li><span class="ic">联</span><span><b>互动关联</b> —— 点击三维设备<b>联动图谱</b>,展开供电 / 制冷 / 业务 / 依赖关系,穿透到关联设备点位。</span></li>
+          <li><span class="ic">警</span><span><b>实时报警</b> —— 告警映射到模型,设备按等级<b>着色 / 闪烁</b>,告警洪水看得见、分得清。</span></li>
+          <li><span class="ic">位</span><span><b>精准定位</b> —— 园区→机房→机列→机柜→U位 <b>逐级三维定位</b>,点击告警飞行到设备。</span></li>
+        </ul>
+      </div>
+      <!-- Panel B: 仿真 -->
+      <div style="border:1px solid var(--cardbd);border-radius:13px;padding:14px 15px;background:var(--card)">
+        <div style="font-size:12.5px;font-weight:800;color:var(--ink);margin-bottom:6px;display:flex;align-items:center;gap:8px"><span style="width:9px;height:9px;border-radius:2px;background:#ff8a4a;box-shadow:0 0 8px #ff8a4a"></span>重建层 ★ · 真实场还原(CFD 物理 / 热)</div>
+        <svg class="diagram" viewBox="0 0 360 252" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="CFD 气流环绕设备与地板热力图">
+<defs><filter id="sg" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.2"/></filter></defs>
+<polygon points="170.0,60.0 330.0,140.0 190.0,210.0 30.0,130.0" fill="rgba(0,179,184,.05)" stroke="rgba(43,196,243,.14)"/>
+<line x1="170.0" y1="60.0" x2="30.0" y2="130.0" stroke="rgba(43,196,243,.06)"/>
+<line x1="190.0" y1="70.0" x2="50.0" y2="140.0" stroke="rgba(43,196,243,.06)"/>
+<line x1="210.0" y1="80.0" x2="70.0" y2="150.0" stroke="rgba(43,196,243,.06)"/>
+<line x1="230.0" y1="90.0" x2="90.0" y2="160.0" stroke="rgba(43,196,243,.06)"/>
+<line x1="250.0" y1="100.0" x2="110.0" y2="170.0" stroke="rgba(43,196,243,.06)"/>
+<line x1="270.0" y1="110.0" x2="130.0" y2="180.0" stroke="rgba(43,196,243,.06)"/>
+<line x1="290.0" y1="120.0" x2="150.0" y2="190.0" stroke="rgba(43,196,243,.06)"/>
+<line x1="310.0" y1="130.0" x2="170.0" y2="200.0" stroke="rgba(43,196,243,.06)"/>
+<line x1="330.0" y1="140.0" x2="190.0" y2="210.0" stroke="rgba(43,196,243,.06)"/>
+<line x1="170.0" y1="60.0" x2="330.0" y2="140.0" stroke="rgba(43,196,243,.06)"/>
+<line x1="150.0" y1="70.0" x2="310.0" y2="150.0" stroke="rgba(43,196,243,.06)"/>
+<line x1="130.0" y1="80.0" x2="290.0" y2="160.0" stroke="rgba(43,196,243,.06)"/>
+<line x1="110.0" y1="90.0" x2="270.0" y2="170.0" stroke="rgba(43,196,243,.06)"/>
+<line x1="90.0" y1="100.0" x2="250.0" y2="180.0" stroke="rgba(43,196,243,.06)"/>
+<line x1="70.0" y1="110.0" x2="230.0" y2="190.0" stroke="rgba(43,196,243,.06)"/>
+<line x1="50.0" y1="120.0" x2="210.0" y2="200.0" stroke="rgba(43,196,243,.06)"/>
+<line x1="30.0" y1="130.0" x2="190.0" y2="210.0" stroke="rgba(43,196,243,.06)"/>
+<polygon points="128.0,113.0 143.6,120.8 131.2,127.0 115.6,119.2" fill="#ffcf3a" stroke="#04101c" stroke-width=".5" opacity=".95"/>
+<polygon points="144.5,121.3 160.1,129.1 147.7,135.3 132.1,127.5" fill="#ffcf3a" stroke="#04101c" stroke-width=".5" opacity=".95"/>
+<polygon points="161.1,129.5 176.7,137.3 164.3,143.5 148.7,135.7" fill="#ffcf3a" stroke="#04101c" stroke-width=".5" opacity=".95"/>
+<polygon points="177.6,137.8 193.2,145.6 180.8,151.8 165.2,144.0" fill="#ff6a3a" stroke="#04101c" stroke-width=".5" opacity=".95"/>
+<polygon points="194.1,146.1 209.7,153.9 197.3,160.1 181.7,152.3" fill="#ff6a3a" stroke="#04101c" stroke-width=".5" opacity=".95"/>
+<polygon points="114.6,119.7 130.2,127.5 117.8,133.7 102.2,125.9" fill="#1fd6a0" stroke="#04101c" stroke-width=".5" opacity=".95"/>
+<polygon points="131.1,128.0 146.7,135.8 134.3,142.0 118.7,134.2" fill="#1fd6a0" stroke="#04101c" stroke-width=".5" opacity=".95"/>
+<polygon points="147.7,136.2 163.3,144.0 150.9,150.2 135.3,142.4" fill="#7fe36a" stroke="#04101c" stroke-width=".5" opacity=".95"/>
+<polygon points="164.2,144.5 179.8,152.3 167.4,158.5 151.8,150.7" fill="#7fe36a" stroke="#04101c" stroke-width=".5" opacity=".95"/>
+<polygon points="180.8,152.8 196.4,160.6 184.0,166.8 168.4,159.0" fill="#7fe36a" stroke="#04101c" stroke-width=".5" opacity=".95"/>
+<polygon points="101.2,126.4 116.8,134.2 104.4,140.4 88.8,132.6" fill="#2b6cff" stroke="#04101c" stroke-width=".5" opacity=".95"/>
+<polygon points="117.8,134.7 133.4,142.5 121.0,148.7 105.4,140.9" fill="#2b6cff" stroke="#04101c" stroke-width=".5" opacity=".95"/>
+<polygon points="134.3,142.9 149.9,150.7 137.5,156.9 121.9,149.1" fill="#19b3e3" stroke="#04101c" stroke-width=".5" opacity=".95"/>
+<polygon points="150.8,151.2 166.4,159.0 154.0,165.2 138.4,157.4" fill="#19b3e3" stroke="#04101c" stroke-width=".5" opacity=".95"/>
+<polygon points="167.4,159.5 183.0,167.3 170.6,173.5 155.0,165.7" fill="#19b3e3" stroke="#04101c" stroke-width=".5" opacity=".95"/>
+<polygon points="184.0,31.0 198.0,38.0 184.0,45.0 170.0,38.0" fill="#16404f" stroke="#2bc4f3" stroke-opacity=".35"/><polygon points="170.0,38.0 184.0,45.0 184.0,97.0 170.0,90.0" fill="#0e3344" stroke="#2bc4f3" stroke-opacity=".22"/><polygon points="198.0,38.0 184.0,45.0 184.0,97.0 198.0,90.0" fill="#0a2636" stroke="#2bc4f3" stroke-opacity=".22"/><line x1="170.0" y1="45.4" x2="184.0" y2="52.4" stroke="#39c0e6" stroke-opacity=".22"/><line x1="170.0" y1="52.9" x2="184.0" y2="59.9" stroke="#39c0e6" stroke-opacity=".22"/><line x1="170.0" y1="60.3" x2="184.0" y2="67.3" stroke="#39c0e6" stroke-opacity=".22"/><line x1="170.0" y1="67.7" x2="184.0" y2="74.7" stroke="#39c0e6" stroke-opacity=".22"/><line x1="170.0" y1="75.1" x2="184.0" y2="82.1" stroke="#39c0e6" stroke-opacity=".22"/><line x1="170.0" y1="82.6" x2="184.0" y2="89.6" stroke="#39c0e6" stroke-opacity=".22"/>
+<polygon points="202.0,40.0 216.0,47.0 202.0,54.0 188.0,47.0" fill="#16404f" stroke="#2bc4f3" stroke-opacity=".35"/><polygon points="188.0,47.0 202.0,54.0 202.0,106.0 188.0,99.0" fill="#0e3344" stroke="#2bc4f3" stroke-opacity=".22"/><polygon points="216.0,47.0 202.0,54.0 202.0,106.0 216.0,99.0" fill="#0a2636" stroke="#2bc4f3" stroke-opacity=".22"/><line x1="188.0" y1="54.4" x2="202.0" y2="61.4" stroke="#39c0e6" stroke-opacity=".22"/><line x1="188.0" y1="61.9" x2="202.0" y2="68.9" stroke="#39c0e6" stroke-opacity=".22"/><line x1="188.0" y1="69.3" x2="202.0" y2="76.3" stroke="#39c0e6" stroke-opacity=".22"/><line x1="188.0" y1="76.7" x2="202.0" y2="83.7" stroke="#39c0e6" stroke-opacity=".22"/><line x1="188.0" y1="84.1" x2="202.0" y2="91.1" stroke="#39c0e6" stroke-opacity=".22"/><line x1="188.0" y1="91.6" x2="202.0" y2="98.6" stroke="#39c0e6" stroke-opacity=".22"/>
+<polygon points="154.0,46.0 168.0,53.0 154.0,60.0 140.0,53.0" fill="#16404f" stroke="#2bc4f3" stroke-opacity=".35"/><polygon points="140.0,53.0 154.0,60.0 154.0,112.0 140.0,105.0" fill="#0e3344" stroke="#2bc4f3" stroke-opacity=".22"/><polygon points="168.0,53.0 154.0,60.0 154.0,112.0 168.0,105.0" fill="#0a2636" stroke="#2bc4f3" stroke-opacity=".22"/><line x1="140.0" y1="60.4" x2="154.0" y2="67.4" stroke="#39c0e6" stroke-opacity=".22"/><line x1="140.0" y1="67.9" x2="154.0" y2="74.9" stroke="#39c0e6" stroke-opacity=".22"/><line x1="140.0" y1="75.3" x2="154.0" y2="82.3" stroke="#39c0e6" stroke-opacity=".22"/><line x1="140.0" y1="82.7" x2="154.0" y2="89.7" stroke="#39c0e6" stroke-opacity=".22"/><line x1="140.0" y1="90.1" x2="154.0" y2="97.1" stroke="#39c0e6" stroke-opacity=".22"/><line x1="140.0" y1="97.6" x2="154.0" y2="104.6" stroke="#39c0e6" stroke-opacity=".22"/>
+<polygon points="220.0,49.0 234.0,56.0 220.0,63.0 206.0,56.0" fill="#16404f" stroke="#2bc4f3" stroke-opacity=".35"/><polygon points="206.0,56.0 220.0,63.0 220.0,115.0 206.0,108.0" fill="#0e3344" stroke="#2bc4f3" stroke-opacity=".22"/><polygon points="234.0,56.0 220.0,63.0 220.0,115.0 234.0,108.0" fill="#0a2636" stroke="#2bc4f3" stroke-opacity=".22"/><line x1="206.0" y1="63.4" x2="220.0" y2="70.4" stroke="#39c0e6" stroke-opacity=".22"/><line x1="206.0" y1="70.9" x2="220.0" y2="77.9" stroke="#39c0e6" stroke-opacity=".22"/><line x1="206.0" y1="78.3" x2="220.0" y2="85.3" stroke="#39c0e6" stroke-opacity=".22"/><line x1="206.0" y1="85.7" x2="220.0" y2="92.7" stroke="#39c0e6" stroke-opacity=".22"/><line x1="206.0" y1="93.1" x2="220.0" y2="100.1" stroke="#39c0e6" stroke-opacity=".22"/><line x1="206.0" y1="100.6" x2="220.0" y2="107.6" stroke="#39c0e6" stroke-opacity=".22"/>
+<polygon points="172.0,55.0 186.0,62.0 172.0,69.0 158.0,62.0" fill="#16404f" stroke="#2bc4f3" stroke-opacity=".35"/><polygon points="158.0,62.0 172.0,69.0 172.0,121.0 158.0,114.0" fill="#0e3344" stroke="#2bc4f3" stroke-opacity=".22"/><polygon points="186.0,62.0 172.0,69.0 172.0,121.0 186.0,114.0" fill="#0a2636" stroke="#2bc4f3" stroke-opacity=".22"/><line x1="158.0" y1="69.4" x2="172.0" y2="76.4" stroke="#39c0e6" stroke-opacity=".22"/><line x1="158.0" y1="76.9" x2="172.0" y2="83.9" stroke="#39c0e6" stroke-opacity=".22"/><line x1="158.0" y1="84.3" x2="172.0" y2="91.3" stroke="#39c0e6" stroke-opacity=".22"/><line x1="158.0" y1="91.7" x2="172.0" y2="98.7" stroke="#39c0e6" stroke-opacity=".22"/><line x1="158.0" y1="99.1" x2="172.0" y2="106.1" stroke="#39c0e6" stroke-opacity=".22"/><line x1="158.0" y1="106.6" x2="172.0" y2="113.6" stroke="#39c0e6" stroke-opacity=".22"/>
+<polygon points="238.0,58.0 252.0,65.0 238.0,72.0 224.0,65.0" fill="#16404f" stroke="#2bc4f3" stroke-opacity=".35"/><polygon points="224.0,65.0 238.0,72.0 238.0,124.0 224.0,117.0" fill="#0e3344" stroke="#2bc4f3" stroke-opacity=".22"/><polygon points="252.0,65.0 238.0,72.0 238.0,124.0 252.0,117.0" fill="#0a2636" stroke="#2bc4f3" stroke-opacity=".22"/><line x1="224.0" y1="72.4" x2="238.0" y2="79.4" stroke="#39c0e6" stroke-opacity=".22"/><line x1="224.0" y1="79.9" x2="238.0" y2="86.9" stroke="#39c0e6" stroke-opacity=".22"/><line x1="224.0" y1="87.3" x2="238.0" y2="94.3" stroke="#39c0e6" stroke-opacity=".22"/><line x1="224.0" y1="94.7" x2="238.0" y2="101.7" stroke="#39c0e6" stroke-opacity=".22"/><line x1="224.0" y1="102.1" x2="238.0" y2="109.1" stroke="#39c0e6" stroke-opacity=".22"/><line x1="224.0" y1="109.6" x2="238.0" y2="116.6" stroke="#39c0e6" stroke-opacity=".22"/>
+<polygon points="190.0,64.0 204.0,71.0 190.0,78.0 176.0,71.0" fill="#16404f" stroke="#2bc4f3" stroke-opacity=".35"/><polygon points="176.0,71.0 190.0,78.0 190.0,130.0 176.0,123.0" fill="#0e3344" stroke="#2bc4f3" stroke-opacity=".22"/><polygon points="204.0,71.0 190.0,78.0 190.0,130.0 204.0,123.0" fill="#0a2636" stroke="#2bc4f3" stroke-opacity=".22"/><line x1="176.0" y1="78.4" x2="190.0" y2="85.4" stroke="#39c0e6" stroke-opacity=".22"/><line x1="176.0" y1="85.9" x2="190.0" y2="92.9" stroke="#39c0e6" stroke-opacity=".22"/><line x1="176.0" y1="93.3" x2="190.0" y2="100.3" stroke="#39c0e6" stroke-opacity=".22"/><line x1="176.0" y1="100.7" x2="190.0" y2="107.7" stroke="#39c0e6" stroke-opacity=".22"/><line x1="176.0" y1="108.1" x2="190.0" y2="115.1" stroke="#39c0e6" stroke-opacity=".22"/><line x1="176.0" y1="115.6" x2="190.0" y2="122.6" stroke="#39c0e6" stroke-opacity=".22"/>
+<polygon points="256.0,67.0 270.0,74.0 256.0,81.0 242.0,74.0" fill="#16404f" stroke="#2bc4f3" stroke-opacity=".35"/><polygon points="242.0,74.0 256.0,81.0 256.0,133.0 242.0,126.0" fill="#0e3344" stroke="#2bc4f3" stroke-opacity=".22"/><polygon points="270.0,74.0 256.0,81.0 256.0,133.0 270.0,126.0" fill="#0a2636" stroke="#2bc4f3" stroke-opacity=".22"/><line x1="242.0" y1="81.4" x2="256.0" y2="88.4" stroke="#39c0e6" stroke-opacity=".22"/><line x1="242.0" y1="88.9" x2="256.0" y2="95.9" stroke="#39c0e6" stroke-opacity=".22"/><line x1="242.0" y1="96.3" x2="256.0" y2="103.3" stroke="#39c0e6" stroke-opacity=".22"/><line x1="242.0" y1="103.7" x2="256.0" y2="110.7" stroke="#39c0e6" stroke-opacity=".22"/><line x1="242.0" y1="111.1" x2="256.0" y2="118.1" stroke="#39c0e6" stroke-opacity=".22"/><line x1="242.0" y1="118.6" x2="256.0" y2="125.6" stroke="#39c0e6" stroke-opacity=".22"/>
+<polygon points="208.0,73.0 222.0,80.0 208.0,87.0 194.0,80.0" fill="#16404f" stroke="#2bc4f3" stroke-opacity=".35"/><polygon points="194.0,80.0 208.0,87.0 208.0,139.0 194.0,132.0" fill="#0e3344" stroke="#2bc4f3" stroke-opacity=".22"/><polygon points="222.0,80.0 208.0,87.0 208.0,139.0 222.0,132.0" fill="#0a2636" stroke="#2bc4f3" stroke-opacity=".22"/><line x1="194.0" y1="87.4" x2="208.0" y2="94.4" stroke="#39c0e6" stroke-opacity=".22"/><line x1="194.0" y1="94.9" x2="208.0" y2="101.9" stroke="#39c0e6" stroke-opacity=".22"/><line x1="194.0" y1="102.3" x2="208.0" y2="109.3" stroke="#39c0e6" stroke-opacity=".22"/><line x1="194.0" y1="109.7" x2="208.0" y2="116.7" stroke="#39c0e6" stroke-opacity=".22"/><line x1="194.0" y1="117.1" x2="208.0" y2="124.1" stroke="#39c0e6" stroke-opacity=".22"/><line x1="194.0" y1="124.6" x2="208.0" y2="131.6" stroke="#39c0e6" stroke-opacity=".22"/>
+<polygon points="226.0,82.0 240.0,89.0 226.0,96.0 212.0,89.0" fill="#16404f" stroke="#2bc4f3" stroke-opacity=".35"/><polygon points="212.0,89.0 226.0,96.0 226.0,148.0 212.0,141.0" fill="#0e3344" stroke="#2bc4f3" stroke-opacity=".22"/><polygon points="240.0,89.0 226.0,96.0 226.0,148.0 240.0,141.0" fill="#0a2636" stroke="#2bc4f3" stroke-opacity=".22"/><line x1="212.0" y1="96.4" x2="226.0" y2="103.4" stroke="#39c0e6" stroke-opacity=".22"/><line x1="212.0" y1="103.9" x2="226.0" y2="110.9" stroke="#39c0e6" stroke-opacity=".22"/><line x1="212.0" y1="111.3" x2="226.0" y2="118.3" stroke="#39c0e6" stroke-opacity=".22"/><line x1="212.0" y1="118.7" x2="226.0" y2="125.7" stroke="#39c0e6" stroke-opacity=".22"/><line x1="212.0" y1="126.1" x2="226.0" y2="133.1" stroke="#39c0e6" stroke-opacity=".22"/><line x1="212.0" y1="133.6" x2="226.0" y2="140.6" stroke="#39c0e6" stroke-opacity=".22"/>
+<g fill="none" stroke-width="1.6" opacity=".95" stroke-linecap="round">
+<path d="M102.0,134.0 C105.0,130.2 113.7,120.5 120.0,111.0 C126.3,101.5 133.8,87.8 140.0,77.0 C146.2,66.2 151.8,50.6 157.0,46.5 C162.2,42.4 166.0,55.2 171.0,52.5 C176.0,49.8 181.8,35.9 187.0,30.5 C192.2,25.1 196.2,22.8 202.0,20.0 C207.8,17.2 218.7,15.0 222.0,14.0" stroke="#36b8ff"/>
+<path d="M114.0,140.0 C117.1,136.2 126.1,126.7 132.5,117.3 C138.9,107.8 146.3,94.0 152.5,83.3 C158.7,72.5 164.3,56.8 169.5,52.8 C174.7,48.7 178.5,61.4 183.5,58.8 C188.5,56.1 194.3,42.2 199.5,36.8 C204.7,31.3 208.7,29.0 214.5,26.3 C220.3,23.5 231.2,21.3 234.5,20.3" stroke="#19e3c8"/>
+<path d="M126.0,146.0 C129.2,142.3 138.5,132.9 145.0,123.5 C151.5,114.1 158.9,100.3 165.0,89.5 C171.2,78.8 176.9,63.1 182.0,59.0 C187.2,54.9 191.0,67.7 196.0,65.0 C201.0,62.3 206.9,48.4 212.0,43.0 C217.2,37.6 221.2,35.3 227.0,32.5 C232.9,29.8 243.7,27.5 247.0,26.5" stroke="#56e0a0"/>
+<path d="M138.0,152.0 C141.3,148.3 151.0,139.1 157.5,129.8 C164.1,120.4 171.4,106.5 177.5,95.8 C183.7,85.0 189.4,69.4 194.5,65.3 C199.7,61.2 203.5,73.9 208.5,71.3 C213.5,68.6 219.4,54.7 224.5,49.3 C229.7,43.9 233.7,41.5 239.5,38.8 C245.4,36.0 256.2,33.8 259.5,32.8" stroke="#9fe36a"/>
+<path d="M150.0,158.0 C153.3,154.3 163.4,145.4 170.1,136.0 C176.7,126.7 183.9,112.8 190.1,102.0 C196.2,91.3 201.9,75.6 207.1,71.5 C212.2,67.4 216.1,80.2 221.1,77.5 C226.1,74.9 231.9,60.9 237.1,55.5 C242.2,50.1 246.2,47.8 252.1,45.0 C257.9,42.3 268.7,40.0 272.1,39.0" stroke="#ffd24a"/>
+<path d="M162.0,164.0 C165.4,160.4 175.8,151.6 182.6,142.3 C189.3,133.0 196.4,119.0 202.6,108.3 C208.7,97.5 214.4,81.9 219.6,77.8 C224.7,73.7 228.6,86.5 233.6,83.8 C238.6,81.1 244.4,67.2 249.6,61.8 C254.7,56.4 258.7,54.0 264.6,51.3 C270.4,48.5 281.2,46.3 284.6,45.3" stroke="#ffb04a"/>
+<path d="M174.0,170.0 C177.5,166.4 188.2,157.8 195.1,148.5 C201.9,139.3 208.9,125.3 215.1,114.5 C221.3,103.8 226.9,88.1 232.1,84.0 C237.3,80.0 241.1,92.7 246.1,90.0 C251.1,87.4 256.9,73.5 262.1,68.0 C267.3,62.6 271.3,60.3 277.1,57.5 C282.9,54.8 293.8,52.5 297.1,51.5" stroke="#ff8a4a"/>
+</g>
+<g>
+<circle cx="190.0" cy="29.0" r="1.4" fill="#36b8ff"/>
+<circle cx="210.0" cy="19.0" r="1.4" fill="#36b8ff"/>
+<circle cx="202.5" cy="35.3" r="1.4" fill="#19e3c8"/>
+<circle cx="222.5" cy="25.3" r="1.4" fill="#19e3c8"/>
+<circle cx="215.0" cy="41.5" r="1.4" fill="#56e0a0"/>
+<circle cx="235.0" cy="31.5" r="1.4" fill="#56e0a0"/>
+<circle cx="227.5" cy="47.8" r="1.4" fill="#9fe36a"/>
+<circle cx="247.5" cy="37.8" r="1.4" fill="#9fe36a"/>
+<circle cx="240.1" cy="54.0" r="1.4" fill="#ffd24a"/>
+<circle cx="260.1" cy="44.0" r="1.4" fill="#ffd24a"/>
+<circle cx="252.6" cy="60.3" r="1.4" fill="#ffb04a"/>
+<circle cx="272.6" cy="50.3" r="1.4" fill="#ffb04a"/>
+<circle cx="265.1" cy="66.5" r="1.4" fill="#ff8a4a"/>
+<circle cx="285.1" cy="56.5" r="1.4" fill="#ff8a4a"/>
+</g>
+<g font-family="Noto Sans CJK SC, sans-serif" font-weight="700">
+<text x="20" y="28" font-size="11" fill="#9fe0c0">CFD 迹线 · 环绕设备</text>
+<text x="20" y="238" font-size="11" fill="#7fc4ec">地板热力图</text>
+</g>
+<text x="215" y="238" text-anchor="middle" font-family="Noto Sans CJK SC, sans-serif" font-size="10" fill="#7d99ab">气流环绕 · 地板热力图 · 热点预测</text>
+</svg>
+        <ul class="ai-list" style="gap:8px">
+          <li><span class="ic">同</span><span><b>数据同化</b> —— 稀疏探头作锚点 / 边界,CFD 把探头之间的连续温度·气流场<b>补全</b>;数据是锚点,仿真是场。</span></li>
+          <li><span class="ic">虚</span><span><b>虚拟传感器</b> —— 在机柜顶、通道夹缝给出"虚拟读数":<b>测点 → 测体</b>,覆盖密度数量级提升,硬件不变。</span></li>
+          <li><span class="ic">点</span><span><b>隐藏热点 + 回写</b> —— 还原全屋温度场揪出隐藏热点;虚拟读数带"仿真·置信X"溯源<b>回写图谱</b>,大脑可引用。</span></li>
+        </ul>
+      </div>
+    </div>
+    <h2 style="margin-top:22px">推演层 · what-if(与大脑推理一一对应,互为印证)</h2>
+    <div class="corr">
+      <div class="hd brain">🧠 大脑推理(算关系)</div>
+      <div class="hd body">🧍 身体推演(算物理)</div>
+      <div class="cl">根因定位 ← OWL-RL 回溯</div>
+      <div class="cr"><b>故障推演</b> → 模拟 CRAC / UPS / PDU 失效,三维呈现热·电级联</div>
+      <div class="cl">影响传播 ← 属性链 BFS</div>
+      <div class="cr"><b>容量规划</b> → 放置新机柜 / 加负载,预测热·电余量与选址</div>
+      <div class="cl">能效推导 ← 规则</div>
+      <div class="cr"><b>制冷优化</b> → 调 setpoint / 送风,CFD 预测 PUE 做 what-if</div>
+      <div class="cl">预测维护 ← 趋势 + 知识</div>
+      <div class="cr"><b>应急演练</b> → 疏散 / 检修路径 / 新人培训</div>
+      <div class="cl">自然语言问答</div>
+      <div class="cr"><b>物理直推</b> → 气流组织 · 冷热通道 · 热点</div>
+    </div>
+
+    <h2 style="margin-top:22px">大脑 ↔ 身体闭环 · 共享同一张 Folio 图</h2>
+    <div class="cycbar">统一 Folio 图谱 · 共享底图</div>
+    <div class="cyc">
+      <div class="node body">🧍 孪生身体 We3D<span>3D · 物理 / CFD</span></div>
+      <div class="mid">◀ ② 大脑驱动呈现<br>高亮根因 · fly-to · 着色</div>
+      <div class="node brain">🧠 认知大脑 westack-core<span>语义图谱 · 确定性推理</span></div>
+    </div>
+    <div class="cyclabels">
+      <span><b>① 感知 + 重建</b>:身体镜像现实、仿真还原真实场 → 回写图谱</span>
+      <span><b>③ 推演验证</b>:CFD 印证推理 · 回灌能耗维度</span>
+    </div>
+
+    <div style="margin-top:16px;display:grid;grid-template-columns:1fr 1fr;gap:14px">
+      <div style="font-size:11.6px;color:var(--ink3);background:rgba(123,92,255,.07);border:1px solid rgba(123,92,255,.24);border-radius:10px;padding:10px 13px">
+        ▸ <b style="color:#b9a8ff">④ 时间维度 · 4D 孪生</b> · 大脑是"此刻 + 规则",身体补上时间轴:<b style="color:#eaf6ff">历史回放</b> · <b style="color:#eaf6ff">事件复盘</b> · <b style="color:#eaf6ff">前向预测</b>,提前看见热点与风险。
+      </div>
+      <div style="font-size:11.6px;color:var(--ink3);background:rgba(43,196,243,.06);border:1px solid rgba(43,196,243,.24);border-radius:10px;padding:10px 13px">
+        ▸ 两个半球共用同一张 <b style="color:#9fe0f5">Folio 图谱</b>:大脑的派生事实与身体的三维推演彼此印证——<b style="color:#eaf6ff">大脑可解释,身体可眼见</b>,合起来才是完整的数字孪生。
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="cols">
+      <div>
+        <h2>🧠 认知大脑 · 从图谱到自主运维</h2>
+        <ul class="ai-list">
+          <li><span class="ic">根</span><span><b>根因定位</b> —— 沿 OWL-RL 规则与 ref 依赖边<b>确定性</b>回溯(最短路径),直达根因,结果可解释。</span></li>
+          <li><span class="ic">影</span><span><b>业务影响分析</b> ★ —— 属性链"故障传播"轴正向物化(BFS),秒级评估受影响设备、业务与 SLA。</span></li>
+          <li><span class="ic">能</span><span><b>能效推导</b> —— 关联负载-制冷-能耗关系按规则推导 PUE 与节能空间,非黑箱。</span></li>
+          <li><span class="ic">预</span><span><b>预测维护</b> —— 历史趋势叠加失效知识规则,预测关键设备健康与剩余寿命。</span></li>
+          <li><span class="ic">答</span><span><b>自然语言问答</b> —— AI 仅把<b>确定性结果</b>组织成话;问什么、对不对由内核裁定。</span></li>
+        </ul>
+        <div style="margin-top:10px;font-size:11.4px;color:var(--ink2);background:linear-gradient(90deg,rgba(255,126,126,.08),rgba(123,92,255,.06));border:1px solid var(--cardbd);border-radius:9px;padding:9px 12px">
+          ▸ <b style="color:#ff9b9b">业务影响链</b>(可解释·可追溯):CRAC-3 失效 → 机柜 R23–R31 → K8s Cluster-A → 支付系统 → <b style="color:#ffd27e">SLA 违约</b>。一次给出:受影响业务 · 影响容量 · 恢复时间 · 风险等级 · 潜在损失。
+        </div>
+        <div style="margin-top:10px;font-size:11px;color:var(--ink3);border-top:1px dashed var(--line);padding-top:8px">
+          ▸ <b style="color:#9fe9dd">AI 的边界</b> · 仅两处用 AI:① 前期数据接入/建模的逻辑梳理(抽取候选,经门控入图);② 把内核结果组织成自然语言。<b style="color:#eaf6ff">核心推理零 AI 参与</b>。
+        </div>
+      </div>
+      <div>
+        <h2>生态协同 · 同图共治</h2>
+        <div class="eco">
+          <div class="e"><span class="d"></span><span>底座即西门子平台:<b>FIN Framework</b> 由 J2 Innovations(西门子全资公司)出品,天然对齐</span></div>
+          <div class="e"><span class="d"></span><span><b>Desigo CC</b> · <b>Building X Lifecycle Twin</b> 数字孪生经连接器入图</span></div>
+          <div class="e"><span class="d"></span><span><b>White Space Cooling Optimization</b> 白空间制冷优化对接能耗维度</span></div>
+          <div class="e"><span class="d"></span><span><b>Simcenter CFD / 系统仿真</b> 机房气流与制冷数字孪生,驱动 3D 热仿真</span></div>
+          <div class="e"><span class="d"></span><span><b>Senseye 预测性维护</b> · <b>Insights Hub</b> 工业 IoT · 第三方 BACnet/Modbus 设备</span></div>
+          <div class="note">所有系统统一打 <b>Haystack 标签</b>入同一张 Folio 图,呼应西门子
+            "Context Layer + Agentic Foundry" 方向——我们为数据中心提供开放的<b>认知上下文层</b>。</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h2>风险驱动运营 · 从经验驱动到风险驱动</h2>
+    <p style="font-size:12.5px;color:var(--ink2);margin:-4px 0 13px">今天的数据中心普遍<b style="color:var(--ink)">过度制冷 · 过度冗余 · 过早扩容</b>——根因不是技术不足,而是<b style="color:var(--ink)">风险不可见</b>,只能为"最坏情况"买单。认知底座把<b style="color:var(--ink)">未知风险</b>变成<b style="color:var(--ink)">可计算风险</b>:</p>
+    <div class="riskwhere">
+      <div class="r"><b>哪里真的危险</b>隐藏热点 / 级联故障,优先处置。</div>
+      <div class="r"><b>哪里仍有余量</b>温度 / 容量 / 冗余,可被安全使用。</div>
+      <div class="r"><b>哪些可以省</b>冗余可释放、投资可延后。</div>
+    </div>
+    <div class="shift">运营模式从 <b>经验驱动</b> 升级为 <b>风险驱动</b>——看清真实风险,才敢精准地省。</div>
+    <div class="metric">
+      <div class="m"><div class="big">1.6 → 1.15</div><div class="lbl">PUE 行业均值 → 优化后(西门子公开案例参考)</div></div>
+      <div class="m"><div class="big">200万+ kWh</div><div class="lbl">单站年节电潜力(西门子公开案例参考)</div></div>
+      <div class="m"><div class="big">N 维 · 1 图</div><div class="lbl">多维统一建模 · 维度可按需扩展(示例六类)</div></div>
+    </div>
+    <div style="margin-top:12px;font-size:11px;color:var(--ink3);border-top:1px dashed var(--line);padding-top:9px">
+      ▸ <b style="color:#9fe9dd">降 PUE 机理</b> · 数据看不见真实热点 → 运维只能"全房压温"防御性过冷;仿真还原真实场、定位热点后 → 转向"<b style="color:#eaf6ff">精准送冷</b>"。注:PUE 与节电数值为西门子公开案例参考基准,非本方案实测。
+    </div>
+  </div>
+
+  <div class="sec">
+    <h2>核心价值 · 五项可量化收益</h2>
+    <div class="value">
+      <div class="v"><span class="k">1</span><span><b>风险可视化</b> · 隐藏热点、级联故障、业务风险,一眼可见。</span></div>
+      <div class="v"><span class="k">2</span><span><b>影响可计算</b> · 自动算出影响范围、业务损失与恢复优先级。</span></div>
+      <div class="v"><span class="k">3</span><span><b>运营可优化</b> · 从全面防御走向精准运营,降低能耗与冗余。</span></div>
+      <div class="v"><span class="k">4</span><span><b>投资可延后</b> · 释放剩余容量,减少不必要的扩容。</span></div>
+      <div class="v"><span class="k">5</span><span><b>决策可验证</b> · 所有结论可解释、可追溯、可推演。</span></div>
+    </div>
+    <h2 style="margin-top:18px">技术优势 · 支撑以上价值的手段</h2>
+    <div class="advlist">
+      <div class="a"><span class="dot"></span><span><b>原生 Siemens FIN + Haystack</b>,非第三方拼接。</span></div>
+      <div class="a"><span class="dot"></span><span><b>确定性推理</b>:不执行动态代码 / 可重算 / 可解释。</span></div>
+      <div class="a"><span class="dot"></span><span><b>确定性 CFD / 物理仿真</b>:同场景同结果。</span></div>
+      <div class="a"><span class="dot"></span><span><b>AI 不进入核心决策回路</b>,满足安全攸关审计。</span></div>
+      <div class="a" style="grid-column:1 / -1"><span class="dot"></span><span><b>BIM / IFC 导入</b> —— 复用设计资产、冷启动孪生,一份模型双脑共用。</span></div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h2>从数字化到自主运营 · L1 → L5</h2>
+    <div class="ladder">
+      <div class="lv" style="--lc:#2bc4f3"><div class="lc">L1</div><b>看得见</b><em>Visualization</em><p>数据采集与三维展示</p></div>
+      <div class="lv" style="--lc:#19e3c8"><div class="lc">L2</div><b>看得懂</b><em>Understanding</em><p>统一语义、关系关联</p></div>
+      <div class="lv" style="--lc:#34e2a0"><div class="lc">L3</div><b>能预测</b><em>Prediction</em><p>风险 / 热点 / 故障预测</p></div>
+      <div class="lv" style="--lc:#ffb04a"><div class="lc">L4</div><b>会决策</b><em>Decision</em><p>影响量化、方案推荐</p></div>
+      <div class="lv" style="--lc:#7b5cff"><div class="lc">L5</div><b>自主运营</b><em>Autonomous</em><p>数据中心自主调优</p></div>
+    </div>
+    <div class="twoability" style="margin-top:13px">▸ 本方案的目标不是再建一个 DCIM,而是建设<b>数据中心的数字认知底座</b>(Digital Cognitive Foundation)——让数据中心从"看得见",走向"<b>会思考、能自主</b>"。</div>
+  </div>
+
+  <div class="foot">
+    <div class="timeline">
+      <span>活动周期 · <b>2026.6.17 – 7.24</b></span>
+      <span>现场决赛 · <b>7.23 – 7.24 中国·山东</b></span>
+    </div>
+    <div class="deadline">报名截止 · 2026.6.24</div>
+  </div>
+
+</div>
+</body>
+</html>

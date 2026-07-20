@@ -1,0 +1,18 @@
+node_modules/
+dist/
+.DS_Store
+
+# We3D release package — restored by copying from a We3D publish package
+# (see fin-we3d-frontend/WEB-README.md "Updating the release / scene")
+fin-we3d-frontend/engine/
+fin-we3d-frontend/player/
+
+# Scene package — re-exported from Vlk (~62 MB)
+fin-we3d-frontend/assets/*.vpk
+
+# FIN database dump / export
+mideaPlant-*/
+mideaPlant-*.zip
+
+# subagent-driven-development scratch (progress ledger, briefs, reports)
+.superpowers/

@@ -1,0 +1,75 @@
+/* Editor page. Defines the :root vars entity-panel.css expects. */
+:root {
+  --petrol: #00a0a0;
+  --petrol-deep: #041416;
+  --ink: #eaf4f4;
+  --hairline: rgba(234, 244, 244, 0.28);
+  --font-mono: "IBM Plex Mono", monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background: var(--petrol-deep);
+  overflow: hidden;
+  font-family: var(--font-mono);
+}
+
+.ed-stage {
+  position: fixed;
+  inset: 0;
+}
+
+.ed-scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+
+.ed-empty {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink);
+  font: 500 14px/1.5 var(--font-mono);
+}
+
+.ed-toolbar {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 4;
+  display: flex;
+  gap: 8px;
+}
+
+.ed-btn {
+  padding: 7px 14px;
+  font: 500 12px/1 var(--font-mono);
+  letter-spacing: 0.04em;
+  color: var(--ink);
+  background: rgba(4, 20, 22, 0.82);
+  border: 1px solid var(--hairline);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.ed-btn:hover {
+  border-color: var(--petrol);
+}
+
+.ed-btn.is-active {
+  color: #041416;
+  background: var(--petrol);
+  border-color: var(--petrol);
+}

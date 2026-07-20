@@ -14,22 +14,34 @@ export type SampleStore = {
 //! Creates a sample store that holds the latest reading per point ref.
 export function createSampleStore(source: PointSource, refs: string[]): SampleStore {
   let snapshot: SampleMap = new Map();
+  let stopped = false;
   const listeners = new Set<() => void>();
 
   const unsubscribeSource = source.subscribe(refs, (updates) => {
     const next = new Map(snapshot);
     for (const [ref, sample] of updates) next.set(ref, sample);
     snapshot = next;
-    for (const l of listeners) l();
+    // Isolate each listener: one throwing listener must not stop the rest
+    // from being notified, and must not propagate into the source's tick.
+    for (const l of listeners) {
+      try {
+        l();
+      } catch (err) {
+        console.error("[dc/store] listener threw during notify", err);
+      }
+    }
   });
 
   return {
     subscribe(cb) {
+      if (stopped) return () => {};
       listeners.add(cb);
       return () => listeners.delete(cb);
     },
     getSnapshot: () => snapshot,
     stop() {
+      if (stopped) return;
+      stopped = true;
       unsubscribeSource();
       listeners.clear();
     },

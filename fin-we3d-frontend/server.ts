@@ -5,6 +5,7 @@
 //
 // Routes:
 //   /                       → the React app (src/index.html, bundled by Bun)
+//   /bms                    → the datacenter BMS app (src/bms/index.html)
 //   /niLang/<file>          → player/<file>  (VlkPlayerSA web release)
 //   /Siemens_138.vpk        → assets/Siemens_138.vpk (?OpenFile target)
 //   /<sibling>/data/...     → engine/<sibling>/data/...  (engine assets)
@@ -24,6 +25,7 @@
 // "[fallback] <path>"; copy the logged paths into engine/ (see README).
 import { resolve, sep } from "node:path";
 
+import bms from "./src/bms/index.html";
 import editor from "./src/editor/index.html";
 import index from "./src/index.html";
 
@@ -97,6 +99,7 @@ const server = Bun.serve({
   hostname: process.env.HOST ?? "localhost",
   routes: {
     "/": index,
+    "/bms": bms,
     "/editor": editor,
   },
   development: process.env.NODE_ENV !== "production" && {

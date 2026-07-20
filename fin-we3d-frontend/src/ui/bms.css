@@ -43,7 +43,13 @@
   opacity: 1;
 }
 
-.bms-chrome > * {
+/* Scoped to .is-live deliberately. The chrome is opacity:0 until the scene
+   boots (up to ~60 s), and an unscoped rule here leaves every control
+   hit-testable while invisible. A hall or rack clicked in that window
+   silently no-ops at the CAPI (the engine bridge is not up yet) while React
+   state still updates — so the UI would claim a selection the scene never
+   made, with nothing to reconcile them once live flips true. */
+.bms.is-live .bms-chrome > * {
   pointer-events: auto;
 }
 

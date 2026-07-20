@@ -237,3 +237,50 @@
 }
 
 .eqdetail-empty { color: rgba(234, 244, 244, 0.62); }
+
+/* ---- hall navigator ---- */
+.hallnav {
+  position: absolute;
+  left: 32px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hallnav-label {
+  margin-bottom: 4px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: rgba(234, 244, 244, 0.5);
+}
+
+.hallnav-btn {
+  width: 52px;
+  padding: 9px 0;
+  border: 1px solid var(--panel-line);
+  background: var(--panel-bg);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: rgba(234, 244, 244, 0.75);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-indent: 0.18em;
+  cursor: pointer;
+  transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+}
+
+.hallnav-btn:hover { color: var(--ink); border-color: rgba(0, 160, 160, 0.6); }
+
+.hallnav-btn.is-active {
+  border-color: var(--petrol);
+  background: rgba(0, 160, 160, 0.22);
+  color: var(--ink);
+  box-shadow: inset 2px 0 0 var(--petrol), 0 0 12px rgba(0, 160, 160, 0.25);
+}
+
+.hallnav-all { margin-top: 8px; font-size: 9px; }

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 import { EntityTreePanel } from "./we3d/EntityTreePanel";
 import { FloorPanel } from "./FloorPanel";
+import { BootVeil } from "./ui/BootVeil";
 import { WE3D_FRAME_ID } from "./we3d/capi";
 
 const SCENE_URL = "/niLang/We3D_ra.html?vlk.airflow.gpu=1&OpenFile=/Siemens_138.vpk";
@@ -47,16 +48,7 @@ export function App() {
       <FloorPanel live={live} />
       <EntityTreePanel live={live} />
 
-      <div className="veil">
-        <div className="veil-mark">
-          <span className="veil-kicker">Interactive Experience</span>
-          <span className="veil-title">Siemens</span>
-        </div>
-        <div className="veil-bar" />
-        <div className="veil-status">
-          {slow ? "Still loading — large scene (~70 MB)" : "Preparing experience"}
-        </div>
-      </div>
+      <BootVeil slow={slow} kicker="Interactive Experience" title="Siemens" />
     </div>
   );
 }

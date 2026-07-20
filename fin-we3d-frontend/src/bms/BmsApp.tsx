@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 
+import type { HallConfig } from "../dc/config";
 import { createLocalConfigStore } from "../dc/config-local";
 import { countByStatus, equipStatus, isSourceDown } from "../dc/equip-status";
 import { RACK_FIXTURE } from "../dc/fixture-racks";
@@ -9,6 +10,7 @@ import { createSampleStore, type SampleStore } from "../dc/store";
 import { BootVeil } from "../ui/BootVeil";
 import { EquipDetail } from "../ui/EquipDetail";
 import { EquipList } from "../ui/EquipList";
+import { HallNav } from "../ui/HallNav";
 import { Rollup } from "../ui/Rollup";
 import { WE3D_FRAME_ID } from "../we3d/capi";
 
@@ -22,6 +24,8 @@ export function BmsApp() {
   const [slow, setSlow] = useState(false);
   const [equips, setEquips] = useState<Equip[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
+  const [hall, setHall] = useState<string | null>(null);
+  const [halls, setHalls] = useState<HallConfig[]>([]);
   const [now, setNow] = useState(() => Date.now());
   const [messagingError, setMessagingError] = useState<string | null>(null);
 
@@ -55,6 +59,7 @@ export function BmsApp() {
         const { equips, diagnostics } = buildModel(config);
         for (const d of diagnostics) console.warn(`[bms] ${d.code}: ${d.message}`);
         setEquips(equips);
+        setHalls(config.halls);
       });
     return () => {
       cancelled = true;
@@ -121,6 +126,7 @@ export function BmsApp() {
             )}
           </div>
         )}
+        <HallNav halls={halls} selected={hall} onSelect={setHall} />
         <EquipList
           equips={equips}
           samples={samples}

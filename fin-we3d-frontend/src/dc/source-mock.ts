@@ -28,7 +28,7 @@ function mulberry32(a: number): () => number {
 export function mockValueAt(refIndex: number, elapsedMs: number, seed: number): number {
   const base = 20 + refIndex * 0.7;
   const second = Math.floor(elapsedMs / 1000);
-  const drift = (mulberry32(seed + refIndex * 1000 + second)() - 0.5) * 1.6;
+  const drift = (mulberry32(seed + refIndex * 1_000_003 + second)() - 0.5) * 1.6;
   let excursion = 0;
   if (refIndex === 0) {
     if (elapsedMs >= EXCURSION_ALARM_MS) excursion = 14;
@@ -42,9 +42,11 @@ export function mockValueAt(refIndex: number, elapsedMs: number, seed: number): 
 export function createMockSource(opts: { seed?: number; intervalMs?: number } = {}): PointSource {
   const seed = opts.seed ?? 1;
   const intervalMs = opts.intervalMs ?? DEFAULT_INTERVAL_MS;
+  // One epoch per source, not per subscription: a resubscribe (StrictMode's
+  // double-invoked effects, HMR, remount) must not restart the schedule.
+  const started = Date.now();
   return {
     subscribe(refs, cb) {
-      const started = Date.now();
       const tick = () => {
         const now = Date.now();
         const updates = new Map<string, Sample>();

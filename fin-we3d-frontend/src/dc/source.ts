@@ -9,6 +9,8 @@ export type Sample = {
 
 export interface PointSource {
   //! Subscribe to refs. Returns an unsubscribe function. The callback fires
-  //! with only the refs that changed on that tick.
+  //! with the refs that have a fresh sample on that tick; implementations MAY
+  //! re-send a value that is unchanged from the prior tick. An emission is
+  //! therefore not proof that a value changed.
   subscribe(refs: string[], cb: (updates: Map<string, Sample>) => void): () => void;
 }

@@ -211,9 +211,11 @@ export const ROLE_META: Record<PointRole, RoleMeta> = {
 
 // All five kinds are declared so the record is total, but only `rack` is
 // populated in this spec — the other verticals fill in their own.
+// Readonly because every layer imports this module: a mutable shared array
+// would let one consumer corrupt the contract for all the others.
 export const KIND_ROLES: Record<
   EquipKind,
-  { required: PointRole[]; optional: PointRole[] }
+  { readonly required: readonly PointRole[]; readonly optional: readonly PointRole[] }
 > = {
   rack: { required: ["inletTemp"], optional: ["outletTemp", "power"] },
   crac: { required: [], optional: [] },
@@ -226,7 +228,7 @@ export const KIND_ROLES: Record<
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `bun test src/dc/contract.test.ts`
-Expected: PASS, 4 tests
+Expected: PASS, 5 tests
 
 - [ ] **Step 5: Checkpoint**
 
@@ -3006,7 +3008,8 @@ Recorded rather than silently applied:
 After all tasks, the following must hold:
 
 - `bunx tsc --noEmit` — clean
-- `bun test` — all pass (72 tests across 12 files)
+- `bun test` — all pass (~73 tests across 12 files; treat per-task counts as
+  guides, not contracts — a differing count is worth a look, not a failure)
 - `http://localhost:9902/` — event page unchanged
 - `http://localhost:9902/bms` — 8 racks listed, roll-up counts correct, `rack-01` goes warn at 20 s and alarm at 40 s, detail drawer explains why in words, hall nav drives the exploded view, selecting a rack moves the camera
 - `docs/superpowers/notes/2026-07-20-scene-tint-probe.md` — records the tint mechanism

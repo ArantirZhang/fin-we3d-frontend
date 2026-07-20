@@ -42,10 +42,12 @@ export const ROLE_META: Record<PointRole, RoleMeta> = {
 
 // All five kinds are declared so the record is total, but only `rack` is
 // populated in this spec — the other verticals fill in their own.
-//! Role inventory for each equipment kind.
+//! Role inventory for each equipment kind. Readonly because every layer
+//! imports this module — a mutable shared array would let one consumer
+//! corrupt the contract for all the others.
 export const KIND_ROLES: Record<
   EquipKind,
-  { required: PointRole[]; optional: PointRole[] }
+  { readonly required: readonly PointRole[]; readonly optional: readonly PointRole[] }
 > = {
   rack: { required: ["inletTemp"], optional: ["outletTemp", "power"] },
   crac: { required: [], optional: [] },

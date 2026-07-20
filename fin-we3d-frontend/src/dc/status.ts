@@ -63,19 +63,35 @@ export function explainStatus(
 ): string {
   const meta = ROLE_META[role];
   const unit = meta.unit ? ` ${meta.unit}` : "";
+  const isAlarmOrWarn = status === "alarm" || status === "warn";
 
   if (status === "unknown") return `${meta.label} is not bound to a point`;
+
+  // No usable value, full stop — nothing was ever read, or the point read a
+  // null value. Handled once, before any branch below tries to interpolate
+  // a value: an alarm/warn must still read as one (never indistinguishable
+  // from a healthy point), everything else just says there's no reading.
+  if (!sample || sample.value === null) {
+    return isAlarmOrWarn ? `${meta.label} — ${status}` : `${meta.label} has no reading`;
+  }
+
+  // The last read failed — whatever value is on record can't be trusted, so
+  // no branch below may do a confident threshold comparison against it.
+  if (!sample.ok) {
+    return isAlarmOrWarn
+      ? `${meta.label} last read failed — ${status}`
+      : `${meta.label} last read failed`;
+  }
+
+  // From here on, a usable value is guaranteed: sample exists, sample.value
+  // is non-null, and the read succeeded.
   if (status === "stale") {
-    // Distinguish *why* it's stale — a failed read has no trustworthy age to
-    // report, and no sample at all must not be rendered as a 0 s old one.
-    if (!sample) return `${meta.label} has no reading`;
-    if (!sample.ok) return `${meta.label} last read failed`;
     const age = Math.round((now - sample.ts) / 1000);
     return `${meta.label} last updated ${age} s ago`;
   }
 
-  const v = sample?.value;
-  if (status === "alarm" || status === "warn") {
+  const v = sample.value;
+  if (isAlarmOrWarn) {
     const isAlarm = status === "alarm";
     const limitLabel = isAlarm ? "alarm limit" : "recommended limit";
     const hi = isAlarm ? thresholds?.alarmHi : thresholds?.warnHi;
@@ -90,13 +106,8 @@ export function explainStatus(
     }
     // No specific bound can be named — the bound that would explain it is
     // missing, thresholds are absent, or the value isn't numeric. Still say
-    // the value (if any) and the severity: an alarm must never read as ok.
-    const parts: string[] = [meta.label];
-    if (typeof v === "number") {
-      parts.push(`${v}${unit}`);
-    } else if (v !== undefined && v !== null) {
-      parts.push(String(v));
-    }
+    // the value and the severity: an alarm must never read as ok.
+    const parts: string[] = [meta.label, typeof v === "number" ? `${v}${unit}` : String(v)];
     parts.push(`— ${status}`);
     return parts.join(" ");
   }

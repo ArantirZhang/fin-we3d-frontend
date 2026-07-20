@@ -176,9 +176,12 @@ describe("explainStatus — alarm/warn never lose severity", () => {
     expect(out).toContain("warn");
   });
 
-  test("an empty-unit role never leaves a stray double space", () => {
+  test("an empty-unit role renders value and severity with a single space, never a stray double space", () => {
+    // Unit absent (runState), value rendered (false), severity rendered
+    // (alarm) — the exact shape a regressed unit/space join would break.
     const runStateSample: Sample = { value: false, ts: NOW, ok: true };
     const out = explainStatus("runState", runStateSample, undefined, "alarm", NOW);
+    expect(out).toBe("Run state false — alarm");
     expect(out).not.toContain("  ");
   });
 
@@ -188,5 +191,55 @@ describe("explainStatus — alarm/warn never lose severity", () => {
     expect(out).toBe("Run state — alarm");
     expect(out).not.toContain("  ");
     expect(out).not.toMatch(/—\s*$/);
+  });
+});
+
+describe("explainStatus — no usable value handled once, up front", () => {
+  test("ok with no sample states there is no reading, never a fabricated value", () => {
+    const out = explainStatus("inletTemp", undefined, TH, "ok", NOW);
+    expect(out).not.toContain("undefined");
+    expect(out).not.toContain("null");
+    expect(out).toBe("Inlet temp has no reading");
+  });
+
+  test("ok with a null value states there is no reading, never a fabricated value", () => {
+    const nullSample: Sample = { value: null, ts: NOW, ok: true };
+    const out = explainStatus("inletTemp", nullSample, TH, "ok", NOW);
+    expect(out).not.toContain("undefined");
+    expect(out).not.toContain("null");
+    expect(out).toBe("Inlet temp has no reading");
+  });
+
+  test("ok with an empty-unit role and no sample states there is no reading", () => {
+    const out = explainStatus("runState", undefined, undefined, "ok", NOW);
+    expect(out).not.toContain("undefined");
+    expect(out).not.toContain("null");
+    expect(out).toBe("Run state has no reading");
+  });
+
+  test("alarm with no sample still conveys alarm severity, never a fabricated value", () => {
+    const out = explainStatus("inletTemp", undefined, TH, "alarm", NOW);
+    expect(out).not.toContain("undefined");
+    expect(out).not.toContain("null");
+    expect(out).toContain("alarm");
+    expect(out).toBe("Inlet temp — alarm");
+  });
+
+  test("alarm with a failed read says the read failed, not a confident threshold breach", () => {
+    const out = explainStatus("inletTemp", at(40, 0, false), TH, "alarm", NOW);
+    expect(out).not.toContain("undefined");
+    expect(out).not.toContain("null");
+    expect(out).not.toContain("alarm limit");
+    expect(out).toContain("alarm");
+    expect(out).toBe("Inlet temp last read failed — alarm");
+  });
+
+  test("warn with a failed read says the read failed, not a confident threshold breach", () => {
+    const out = explainStatus("inletTemp", at(29, 0, false), TH, "warn", NOW);
+    expect(out).not.toContain("undefined");
+    expect(out).not.toContain("null");
+    expect(out).not.toContain("recommended limit");
+    expect(out).toContain("warn");
+    expect(out).toBe("Inlet temp last read failed — warn");
   });
 });

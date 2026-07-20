@@ -7,6 +7,7 @@ import { RACK_FIXTURE } from "../dc/fixture-racks";
 import { buildModel, refsOf, type Equip } from "../dc/model";
 import { createMockSource } from "../dc/source-mock";
 import { createSampleStore, type SampleStore } from "../dc/store";
+import { focusEntity, useSceneSelection } from "../scene/useSceneSelection";
 import { BootVeil } from "../ui/BootVeil";
 import { EquipDetail } from "../ui/EquipDetail";
 import { EquipList } from "../ui/EquipList";
@@ -65,6 +66,8 @@ export function BmsApp() {
       cancelled = true;
     };
   }, []);
+
+  useSceneSelection({ equips, onSelect: setSelected });
 
   // `equips` is a fresh array identity every time config loads, even when
   // its contents haven't changed, so keying store creation on `equips`
@@ -126,13 +129,37 @@ export function BmsApp() {
             )}
           </div>
         )}
-        <HallNav halls={halls} selected={hall} onSelect={setHall} />
+        <HallNav
+          halls={halls}
+          selected={hall}
+          onSelect={(id) => {
+            // A hall retargets the camera to its own lookEntity, which makes
+            // any previously selected rack's framing stale — drop it so the
+            // equipment list never shows a rack "selected" once the camera
+            // has moved on to a hall.
+            setHall(id);
+            setSelected(null);
+          }}
+        />
         <EquipList
           equips={equips}
           samples={samples}
           now={now}
           selected={selected}
-          onSelect={(id) => setSelected((cur) => (cur === id ? null : id))}
+          onSelect={(id) => {
+            setSelected((cur) => {
+              if (cur === id) return null;
+              const entity = equips.find((e) => e.equipId === id)?.entity;
+              if (entity) {
+                focusEntity(entity);
+                // Symmetric with the hall case: a rack's camera focus makes
+                // the previously selected hall's framing stale, so the hall
+                // nav must not keep claiming a hall the camera has left.
+                setHall(null);
+              }
+              return id;
+            });
+          }}
         />
         {selected && equips.some((e) => e.equipId === selected) && (
           <EquipDetail

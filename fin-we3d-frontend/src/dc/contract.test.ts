@@ -23,15 +23,33 @@ describe("ROLE_META", () => {
 });
 
 describe("KIND_ROLES", () => {
-  test("rack requires inletTemp and offers outletTemp + power", () => {
+  test("rack requires inletTemp and offers outletTemp, power and energy", () => {
     expect(KIND_ROLES.rack.required).toEqual(["inletTemp"]);
-    expect(KIND_ROLES.rack.optional).toEqual(["outletTemp", "power"]);
+    expect(KIND_ROLES.rack.optional).toEqual(["outletTemp", "power", "energy"]);
   });
 
-  test("the other four kinds are declared but unpopulated in this spec", () => {
-    for (const kind of ["crac", "chiller", "switchgear", "vent"] as const) {
-      expect(KIND_ROLES[kind].required).toEqual([]);
-      expect(KIND_ROLES[kind].optional).toEqual([]);
+  // Replaces an earlier test that asserted the four non-rack kinds were
+  // empty. That encoded "not built yet", not a rule worth keeping — every
+  // kind is now populated. What actually matters is the invariant below: a
+  // kind with no required role can never produce a `missing-required-role`
+  // diagnostic, so it silently accepts equipment bound to nothing at all.
+  test("every kind declares at least one required role", () => {
+    for (const kind of Object.keys(KIND_ROLES) as (keyof typeof KIND_ROLES)[]) {
+      expect(KIND_ROLES[kind].required.length, kind).toBeGreaterThan(0);
+    }
+  });
+
+  test("no role is both required and optional on the same kind", () => {
+    for (const [kind, roles] of Object.entries(KIND_ROLES)) {
+      const overlap = roles.optional.filter((r) => roles.required.includes(r));
+      expect(overlap, `${kind} lists these twice`).toEqual([]);
+    }
+  });
+
+  test("a kind's roles are unique — a duplicate would bind the same point twice", () => {
+    for (const [kind, roles] of Object.entries(KIND_ROLES)) {
+      const all = [...roles.required, ...roles.optional];
+      expect(new Set(all).size, kind).toBe(all.length);
     }
   });
 

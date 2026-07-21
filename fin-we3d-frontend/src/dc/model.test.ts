@@ -62,7 +62,10 @@ describe("buildModel", () => {
           ...rack("rack-01", "Servers"),
           points: [
             { name: "inletTemp", ref: "@a" },
-            { name: "humidity" as never, ref: "@b" },
+            // Must be a role the contract genuinely does not declare. This
+            // was "humidity" until the plant expansion made humidity real,
+            // at which point the test silently stopped testing anything.
+            { name: "co2Level" as never, ref: "@b" },
           ],
         },
       ]),

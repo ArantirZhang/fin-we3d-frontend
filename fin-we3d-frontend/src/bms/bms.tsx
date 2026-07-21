@@ -3,13 +3,16 @@ import { createRoot } from "react-dom/client";
 import "@fontsource-variable/archivo";
 import "@fontsource/ibm-plex-mono/400.css";
 import "@fontsource/ibm-plex-mono/500.css";
-import "../ui/bms.css";
+// The ten-module shell's design system. Supersedes ui/bms.css, which styled
+// the single-screen operator view that `BmsApp` rendered; that component is
+// kept for reference until the shell has been exercised in a live demo.
+import "../ui/system.css";
+import { AppShell } from "../shell/AppShell";
 import { ErrorBoundary } from "../ui/ErrorBoundary";
-import { BmsApp } from "./BmsApp";
 
 createRoot(document.getElementById("root")!).render(
   <ErrorBoundary>
-    <BmsApp />
+    <AppShell />
   </ErrorBoundary>,
 );
 

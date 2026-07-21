@@ -1,24 +1,37 @@
-// Live Monitoring — the operator's resting screen, rendered over the 3D
-// scene rather than on the data substrate.
+// Live Monitoring — the operator's resting screen, and the only place the
+// data hall is drawn.
 //
 // This module is deliberately sparse. It is the only screen an operator may
 // leave up for eight hours, so it shows the plant and the exceptions, and
 // nothing that would reward staring at it. Dense analysis belongs in Trends
 // and Assets; this is situational awareness.
+//
+// It offers the hall two ways. 3D SCENE is the live render, chrome laid over
+// it. 2D PLAN is the derived hot-aisle schematic (formerly the Graphics /
+// Floorplan module, folded in here so there is one answer to "show me the
+// hall"). Both drive the same selection, the same exception list, and the
+// same status roll-up — the toggle changes the drawing, not the screen.
 import { useMemo, useState } from "react";
 
 import { KIND_META, formatReading } from "../dc/contract";
 import { equipStatus } from "../dc/equip-status";
 import type { EquipKind } from "../dc/contract";
+import type { Equip } from "../dc/model";
 import { usePlant } from "../dc/plant";
 import type { Status } from "../dc/status";
 import { hallCommands, runSceneCommands } from "../scene/commands";
 import { focusEntity, useSceneSelection } from "../scene/useSceneSelection";
 import { useSceneSlot } from "../shell/sceneSlot";
+import { FloorPlan, PLAN_HALL_ID } from "../ui/FloorPlan";
 import { Chip, Empty, Module, Panel, age } from "../ui/prim";
 import { StatusGlyph, STATUS_LABEL } from "../ui/StatusGlyph";
 
 const STATUS_ORDER: Status[] = ["alarm", "warn", "stale", "unknown", "ok"];
+
+// The roll-up is absolutely positioned over the top of the centre column. Over
+// the 3D scene that is the whole point — the render keeps its full height. In
+// 2D it would sit on the plan's own panel header, so the plan starts below it.
+const STATUSBAR_CLEARANCE = 52;
 
 export function LiveModule() {
   const plant = usePlant();
@@ -27,6 +40,13 @@ export function LiveModule() {
   const [hall, setHall] = useState<string | null>(null);
   const [kind, setKind] = useState<EquipKind | null>(null);
   const [exceptionsOnly, setExceptionsOnly] = useState(true);
+  const [view, setView] = useState<"plan" | "scene">("scene");
+  // Registered only while the 3D view is active. `useSceneSlot` returns a
+  // CALLBACK ref for exactly this reason: rendering the slot element only in
+  // the 3D branch is what makes attachment and detachment observable, so
+  // switching to 2D runs the hook's cleanup, publishes a null rect, and hands
+  // the scene back to its default geometry instead of stranding it over the
+  // plan. Do not hoist this div out of the conditional.
   const sceneSlot = useSceneSlot<HTMLDivElement>();
 
   // 3D → UI selection. The probe on 2026-07-20 established that this scene
@@ -54,11 +74,20 @@ export function LiveModule() {
     return [...set];
   }, [equips]);
 
+  // One status lookup, shared by the list and the plan, so the two can never
+  // disagree about what a rack is doing.
+  const statusOf = useMemo(
+    () => (e: Equip) => equipStatus(e, samples, now).status,
+    [samples, now],
+  );
+
   const selectHall = (id: string | null) => {
     setHall(id);
     const target = id ? (halls.find((h) => h.id === id) ?? null) : null;
     // Writing FloorManager.floor explodes the storey in the scene. `null`
     // means "all floors", which the command layer maps to its own reset.
+    // Driven even from the 2D view so the scene is already framed on the
+    // right storey the moment the operator toggles back.
     runSceneCommands(hallCommands(target));
   };
 
@@ -76,8 +105,32 @@ export function LiveModule() {
   const detail = selected ? equips.find((e) => e.equipId === selected) : undefined;
   const detailStatus = detail ? equipStatus(detail, samples, now) : undefined;
 
+  const planHall = halls.find((h) => h.id === PLAN_HALL_ID);
+  const planLabel = planHall?.label ?? "Data hall";
+
   return (
-    <Module title="Live Monitoring" spatial>
+    <Module
+      title="Live Monitoring"
+      // The substrate follows the ACTIVE VIEW, not the registry's static
+      // `spatial` flag. Those are two different questions: the registry
+      // decides whether the scene layer is revealed (it stays mounted and
+      // shown for this module either way, so switching to 3D is instant),
+      // while this decides whether the module paints opaquely over it. In 2D
+      // the plan is the content and the scene showing through the gaps reads
+      // as a rendering fault; in 3D the scene IS the content.
+      spatial={view === "scene"}
+      note={view === "plan" ? "Schematic — derived layout, not a survey" : "Live 3D scene"}
+      actions={
+        <div className="bar" style={{ marginLeft: "var(--s-4)" }}>
+          <Chip active={view === "plan"} onClick={() => setView("plan")}>
+            2D plan
+          </Chip>
+          <Chip active={view === "scene"} onClick={() => setView("scene")}>
+            3D scene
+          </Chip>
+        </div>
+      }
+    >
       <div
         className="stack stagger"
         style={{
@@ -105,16 +158,43 @@ export function LiveModule() {
           </div>
         </Panel>
 
-        {/* ---- centre column: the scene, full height, with the plant
-             roll-up laid over it as a status bar.
-             `sceneSlot` is an empty box; the shell positions the 3D viewport
-             over it (see shell/sceneSlot.tsx). It cannot render the iframe
-             itself — moving that element in the DOM reloads the scene.
+        {/* ---- centre column: the hall, full height, with the plant roll-up
+             laid over it as a status bar in BOTH views.
+             In 3D, `sceneSlot` is an empty box and the shell positions the 3D
+             viewport over it (see shell/sceneSlot.tsx). It cannot render the
+             iframe itself — moving that element in the DOM reloads the scene.
              The overlay is `pointer-events: none` so an operator can start a
              camera drag anywhere over the viewport, including on the bar. */}
         <div style={{ position: "relative", height: "100%", minHeight: 0 }}>
-          <div ref={sceneSlot} className="scene-slot" style={{ height: "100%" }} />
+          {view === "scene" ? (
+            <div ref={sceneSlot} className="scene-slot" style={{ height: "100%" }} />
+          ) : (
+            <div style={{ paddingTop: STATUSBAR_CLEARANCE }}>
+              <Panel
+                label={planLabel}
+                bezel
+                flush
+                actions={
+                  // The storey nav filters the exception list across every
+                  // floor, but the schematic only describes the data hall.
+                  // Say so rather than letting the two quietly disagree.
+                  hall !== null && hall !== PLAN_HALL_ID ? (
+                    <span className="cap-2">Plan covers {planLabel} only</span>
+                  ) : undefined
+                }
+              >
+                <FloorPlan
+                  equips={equips}
+                  statusOf={statusOf}
+                  selected={selected}
+                  onSelect={selectEquip}
+                />
+              </Panel>
+            </div>
+          )}
 
+          {/* The roll-up doubles as the plan's colour key: the same glyphs, in
+              the same hues the plan fills its cells with. One legend, not two. */}
           <div className="scene-overlay">
             <div className="scene-statusbar">
               {STATUS_ORDER.map((s) => (
@@ -222,7 +302,7 @@ export function LiveModule() {
             label={`${KIND_META[detail.kind].label} · ${detail.equipId}`}
             style={{ flex: "none" }}
             actions={
-              <Chip onClick={() => (window.location.hash = "#/device")}>Full detail</Chip>
+              <Chip onClick={() => (window.location.hash = "#/assets")}>Full detail</Chip>
             }
           >
             <div className="stack" style={{ gap: "var(--s-2)" }}>
@@ -244,11 +324,24 @@ export function LiveModule() {
                   </div>
                 ))
               )}
-              {!detail.entity && (
-                <div className="mono" style={{ fontSize: "var(--t-tiny)", color: "var(--ink-3)" }}>
-                  No scene entity bound — this unit cannot be located in the 3D view.
-                </div>
-              )}
+              <div className="mono" style={{ fontSize: "var(--t-tiny)", color: "var(--ink-3)" }}>
+                {detail.entity
+                  ? `Entity ${detail.entity}`
+                  : "No scene entity bound — this unit cannot be located in the 3D view."}
+              </div>
+            </div>
+          </Panel>
+        )}
+
+        {/* ---- provenance, 2D only. The 3D scene is the surveyed article;
+             only the schematic needs this caveat, and repeating it over the
+             scene would be a claim about the scene. ---- */}
+        {view === "plan" && (
+          <Panel label="About this plan" style={{ flex: "none" }}>
+            <div className="mono" style={{ fontSize: "var(--t-micro)", color: "var(--ink-3)", lineHeight: 1.7 }}>
+              Positions are derived from the equipment model as a conventional
+              hot-aisle/cold-aisle schematic. Adjacency and grouping are real; distances and
+              orientation are not surveyed. Do not use this to navigate the physical hall.
             </div>
           </Panel>
         )}

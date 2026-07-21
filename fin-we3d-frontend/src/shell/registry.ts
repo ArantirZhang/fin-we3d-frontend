@@ -6,14 +6,17 @@
 // WITHOUT unmounting the iframe. Adding a module is adding a row here.
 import type { ComponentType } from "react";
 
+//! Eight modules. `graphics` and `device` were folded into `live` and
+//! `assets` respectively — the floorplan is a view of the same thing Live
+//! monitors, and device detail is the detail half of the asset explorer.
+//! Both were a route apart from their own master, which made selection a
+//! navigation rather than a selection.
 export type ModuleId =
   | "dashboard"
   | "live"
   | "alarms"
   | "trends"
-  | "graphics"
   | "assets"
-  | "device"
   | "energy"
   | "users"
   | "settings";
@@ -39,9 +42,26 @@ export function hashFor(id: ModuleId): string {
   return `#/${id}`;
 }
 
+//! Routes that used to exist, mapped to where their content now lives. A
+//! bookmark or an old link should land on the page that absorbed it rather
+//! than silently falling back to the dashboard, which looks like the link
+//! was simply wrong.
+const LEGACY_ROUTES: Record<string, ModuleId> = {
+  graphics: "live",
+  device: "assets",
+};
+
+//! Is this string a live module id? Distinct from `idFromHash`, which also
+//! resolves legacy routes — callers that need to know whether the URL names
+//! a real module (rather than merely resolving to one) must ask this.
+export function isModuleId(raw: string): raw is ModuleId {
+  return (MODULE_IDS as readonly string[]).includes(raw);
+}
+
 export function idFromHash(hash: string, fallback: ModuleId): ModuleId {
   const raw = hash.replace(/^#\/?/, "").split("/")[0] ?? "";
-  return (MODULE_IDS as readonly string[]).includes(raw) ? (raw as ModuleId) : fallback;
+  if ((MODULE_IDS as readonly string[]).includes(raw)) return raw as ModuleId;
+  return LEGACY_ROUTES[raw] ?? fallback;
 }
 
 export const MODULE_IDS: readonly ModuleId[] = [
@@ -49,9 +69,7 @@ export const MODULE_IDS: readonly ModuleId[] = [
   "live",
   "alarms",
   "trends",
-  "graphics",
   "assets",
-  "device",
   "energy",
   "users",
   "settings",

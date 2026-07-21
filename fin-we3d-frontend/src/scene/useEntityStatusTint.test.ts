@@ -20,20 +20,63 @@ import { cleanup, renderHook } from "@testing-library/react";
 
 import type { Equip } from "../dc/model";
 import type { Sample } from "../dc/source";
-import { WE3D_FRAME_ID } from "../we3d/capi";
 import type { SceneCommand } from "./commands";
-import {
+
+// The bridge is stubbed at the `player` module — the module-level singleton
+// that now owns the CAPI. The iframe-era version of this file planted a
+// stubbed WE3D_CAPI on `#we3d-frame`'s contentWindow; with the player running
+// as a canvas in this document there is no frame to hang it on, so the stub
+// is handed to the player instead.
+//
+// `we3d/capi.ts` is deliberately NOT mocked. The real we3dBridgeReady /
+// we3dSetEntityProperty / we3dSendEntityMessage path still runs on top of the
+// stub, which keeps these tests pinning the actual composition rather than a
+// stand-in for it — the same reason the old version mocked the frame rather
+// than the capi module.
+//
+// Every test file that depends on the player declares its own mock of it.
+// `mock.module` in this Bun version patches the shared module registry for
+// the whole `bun test` process, but a file's own top-level mock always wins
+// during its own tests (both verified by hand), so declaring one here is what
+// makes this file independent of the order test files happen to run in.
+type CapiStub = {
+  EntitySetProperty: (name: string, key: string, value: string) => void;
+  EntitySendMessage: (msg: number, name: string, varA?: unknown, varB?: unknown) => void;
+  MSG: Record<string, number>;
+  EntityGetChildren: (name: string) => string;
+};
+
+let bridge: CapiStub | null = null;
+
+// Mirrors the real we3dCapi()/isPlayerReady(): `Initialize()` is what cwraps
+// `EntityGetChildren` onto the CAPI object, so a CAPI without that method is
+// a bridge that is not up yet. Reproducing that here rather than just
+// returning `bridge` keeps the readiness signal these tests depend on the
+// same one production uses.
+const liveBridge = (): CapiStub | null =>
+  bridge && typeof bridge.EntityGetChildren === "function" ? bridge : null;
+
+mock.module("../we3d/player", () => ({
+  we3dCapi: liveBridge,
+  isPlayerReady: () => liveBridge() !== null,
+  onWe3dNotify: (_fn: (payload: unknown) => void) => () => {},
+  onWe3dReady: (_fn: () => void) => () => {},
+  bootPlayer: () => Promise.resolve(),
+  resizePlayer: () => {},
+}));
+
+const {
   commitTintChanges,
   diffTint,
   pruneStaleCache,
   tintCommands,
-  type TintMechanism,
   useEntityStatusTint,
-} from "./useEntityStatusTint";
+} = await import("./useEntityStatusTint");
+type TintMechanism = import("./useEntityStatusTint").TintMechanism;
 
 afterEach(() => {
   cleanup();
-  document.getElementById(WE3D_FRAME_ID)?.remove();
+  bridge = null;
 });
 
 const NOW = 1_000_000;
@@ -202,14 +245,8 @@ describe("pruneStaleCache", () => {
   });
 });
 
-// Mocks the bridge boundary the same way useSceneSelection.test.ts does:
-// a real `#we3d-frame` iframe carrying a stubbed WE3D_CAPI on its
-// contentWindow, rather than a live player — no bun:test module mocking is
-// used here, deliberately: `mock.module` in this Bun version patches the
-// shared module registry for the whole `bun test` process (verified by
-// hand), so mocking `../we3d/capi` or `./commands` from this file would leak
-// into other files' tests (e.g. useSceneSelection.test.ts, which imports
-// WE3D_FRAME_ID from the same module) run in the same invocation.
+// The bridge stub is installed at the `player` module (see the file-level
+// comment); `mountReadyBridge` below hands it a fully-up fake CAPI.
 describe("useEntityStatusTint", () => {
   const equip = (equipId: string, entity: string, ref: string): Equip => ({
     equipId,
@@ -222,28 +259,17 @@ describe("useEntityStatusTint", () => {
   const samplesAt = (ref: string, value: number): Map<string, Sample> =>
     new Map([[ref, { value, ts: NOW, ok: true } as Sample]]);
 
-  type CapiStub = {
-    EntitySetProperty: (name: string, key: string, value: string) => void;
-    EntitySendMessage: (msg: number, name: string, varA?: unknown, varB?: unknown) => void;
-    MSG: Record<string, number>;
-    EntityGetChildren: (name: string) => string;
-  };
-
   // A fully-up fake bridge: EntityGetChildren being a function is exactly
   // what we3dCapi()/we3dBridgeReady() require to consider it ready.
   function mountReadyBridge() {
-    const frame = document.createElement("iframe");
-    frame.id = WE3D_FRAME_ID;
-    document.body.appendChild(frame);
     const setProperty = mock((_n: string, _k: string, _v: string) => {});
     const sendMessage = mock((_m: number, _n: string, _a?: unknown, _b?: unknown) => {});
-    const stub: CapiStub = {
+    bridge = {
       EntitySetProperty: setProperty,
       EntitySendMessage: sendMessage,
       MSG: { Custom3: 3 },
       EntityGetChildren: () => "[]",
     };
-    (frame.contentWindow as unknown as { WE3D_CAPI: CapiStub }).WE3D_CAPI = stub;
     return { setProperty, sendMessage };
   }
 

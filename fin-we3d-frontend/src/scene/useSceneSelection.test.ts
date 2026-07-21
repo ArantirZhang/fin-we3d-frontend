@@ -2,8 +2,43 @@ import { afterEach, describe, expect, mock, test } from "bun:test";
 import { cleanup, renderHook } from "@testing-library/react";
 
 import type { Equip } from "../dc/model";
-import { WE3D_FRAME_ID } from "../we3d/capi";
-import { entityForEquipId, equipIdForEntity, useSceneSelection } from "./useSceneSelection";
+
+// The player runs as a canvas in this document now, so engine → app messages
+// arrive as a direct callback (`onWe3dNotify`) instead of a window
+// MessageEvent posted from an iframe. The bridge is stubbed at the `player`
+// module with a real listener registry, which lets these tests deliver a
+// payload by exactly the path the engine's own NotifyHostWindow handler uses
+// — no iframe, no postMessage, no live engine.
+//
+// `emit` deliberately does NOT wrap listeners in try/catch, even though the
+// real player.ts does. The hook's own error handling is what the malformed-
+// payload test below is pinning, so a swallow here would make that test pass
+// against a hook that had lost its guard.
+//
+// Every test file that depends on the player declares its own mock of it.
+// `mock.module` in this Bun version patches the shared module registry for
+// the whole `bun test` process, but a file's own top-level mock always wins
+// during its own tests (both verified by hand), so declaring one here is what
+// makes this file independent of the order test files happen to run in.
+const listeners = new Set<(payload: unknown) => void>();
+
+function emit(payload: unknown): void {
+  for (const fn of [...listeners]) fn(payload);
+}
+
+mock.module("../we3d/player", () => ({
+  onWe3dNotify: (fn: (payload: unknown) => void) => {
+    listeners.add(fn);
+    return () => listeners.delete(fn);
+  },
+  onWe3dReady: (_fn: () => void) => () => {},
+  bootPlayer: () => Promise.resolve(),
+  resizePlayer: () => {},
+  we3dCapi: () => null,
+  isPlayerReady: () => false,
+}));
+
+const { entityForEquipId, equipIdForEntity, useSceneSelection } = await import("./useSceneSelection");
 
 const equips: Equip[] = [
   { equipId: "rack-01", kind: "rack", entity: "Servers", points: [], thresholds: {} },
@@ -30,66 +65,63 @@ describe("entityForEquipId", () => {
   });
 });
 
-// Mocks the message event rather than requiring a live player: mounts a real
-// <iframe id={WE3D_FRAME_ID}> so its `contentWindow` is available to compare
-// against, then dispatches MessageEvents on `window` with that contentWindow
-// as `source` (or another frame's, to exercise the source-mismatch guard).
 describe("useSceneSelection", () => {
   afterEach(() => {
     cleanup();
-    document.getElementById(WE3D_FRAME_ID)?.remove();
-    document.getElementById("other-frame")?.remove();
+    listeners.clear();
   });
 
-  function mountSceneFrame(): HTMLIFrameElement {
-    const frame = document.createElement("iframe");
-    frame.id = WE3D_FRAME_ID;
-    document.body.appendChild(frame);
-    return frame;
-  }
+  // NOTE: the iframe build had a test here for a forged `equip_click` posted
+  // by a different frame — the old window-message path had to compare
+  // `e.source` against the scene iframe's contentWindow, because any page or
+  // extension on the document could post one. That hazard is genuinely gone,
+  // not merely untested: `onWe3dNotify` hands the hook a direct callback that
+  // only the engine's own NotifyHostWindow handler can invoke, and there is
+  // no cross-document channel left for another page to reach it through. A
+  // rewritten "ignores a forged payload" test would only be asserting that
+  // this file did not itself call `emit`, which pins nothing about the source.
 
-  test("maps a well-formed equip_click from the scene frame to the right equipId", () => {
-    const frame = mountSceneFrame();
+  test("maps a well-formed equip_click to the right equipId", () => {
     const onSelect = mock((_id: string) => {});
     renderHook(() => useSceneSelection({ equips, onSelect }));
 
-    window.dispatchEvent(
-      new MessageEvent("message", {
-        data: { cmd: "equip_click", data: { entity: "Servers#16F1" } },
-        source: frame.contentWindow,
-      }),
-    );
+    emit({ cmd: "equip_click", data: { entity: "Servers#16F1" } });
 
     expect(onSelect).toHaveBeenCalledTimes(1);
     expect(onSelect).toHaveBeenCalledWith("rack-02");
   });
 
-  test("ignores a message whose source is not the scene frame", () => {
-    mountSceneFrame();
-    const other = document.createElement("iframe");
-    other.id = "other-frame";
-    document.body.appendChild(other);
-
+  test("does not select for an entity that is bound to no equipment", () => {
     const onSelect = mock((_id: string) => {});
     renderHook(() => useSceneSelection({ equips, onSelect }));
 
-    window.dispatchEvent(
-      new MessageEvent("message", {
-        data: { cmd: "equip_click", data: { entity: "Servers#16F1" } },
-        source: other.contentWindow,
-      }),
-    );
+    // A real entity in the scene, but one the config binds nothing to —
+    // clicking it must be inert, not select some arbitrary neighbour.
+    emit({ cmd: "equip_click", data: { entity: "Chiller#188E" } });
+
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  test("ignores a payload carrying a different command", () => {
+    const onSelect = mock((_id: string) => {});
+    renderHook(() => useSceneSelection({ equips, onSelect }));
+
+    // The engine multiplexes every host notification down this one callback,
+    // so anything that is not an equip_click must pass straight through —
+    // including one whose data would otherwise resolve to a real equip.
+    emit({ cmd: "hall_enter", data: { entity: "Servers#16F1" } });
+    emit({ cmd: "equip_hover", data: { entity: "Servers#16F1" } });
 
     expect(onSelect).not.toHaveBeenCalled();
   });
 
   test("does not throw and does not select on a malformed payload", () => {
-    const frame = mountSceneFrame();
     const onSelect = mock((_id: string) => {});
     renderHook(() => useSceneSelection({ equips, onSelect }));
 
-    // A payload shaped so reading it throws — e.g. from a script that posts
-    // a Proxy or a getter-backed object — must be caught, not propagated.
+    // A payload shaped so reading it throws — a getter-backed object or a
+    // Proxy coming out of the engine's JSON — must be caught, not propagated
+    // into the notify dispatch that called us.
     const throwingData = {
       get cmd(): string {
         throw new Error("boom");
@@ -97,20 +129,10 @@ describe("useSceneSelection", () => {
     };
 
     expect(() => {
-      window.dispatchEvent(new MessageEvent("message", { data: throwingData, source: frame.contentWindow }));
-      window.dispatchEvent(new MessageEvent("message", { data: null, source: frame.contentWindow }));
-      window.dispatchEvent(
-        new MessageEvent("message", {
-          data: { cmd: "equip_click", data: "not-an-object" },
-          source: frame.contentWindow,
-        }),
-      );
-      window.dispatchEvent(
-        new MessageEvent("message", {
-          data: { cmd: "equip_click", data: { entity: 42 } },
-          source: frame.contentWindow,
-        }),
-      );
+      emit(throwingData);
+      emit(null);
+      emit({ cmd: "equip_click", data: "not-an-object" });
+      emit({ cmd: "equip_click", data: { entity: 42 } });
     }).not.toThrow();
 
     expect(onSelect).not.toHaveBeenCalled();

@@ -4,7 +4,8 @@
 import { useEffect } from "react";
 
 import type { Equip } from "../dc/model";
-import { WE3D_FRAME_ID, we3dSetEntityProperty } from "../we3d/capi";
+import { we3dSetEntityProperty } from "../we3d/capi";
+import { onWe3dNotify } from "../we3d/player";
 
 //! Look up the equipId bound to a scene entity name, or null if nothing is
 //! bound to it.
@@ -35,20 +36,23 @@ export function useSceneSelection({
   onSelect: (equipId: string) => void;
 }): void {
   useEffect(() => {
-    const onMessage = (e: MessageEvent) => {
-      const frame = document.getElementById(WE3D_FRAME_ID) as HTMLIFrameElement | null;
-      if (frame && e.source !== frame.contentWindow) return;
+    // Engine → app payloads arrive as a direct callback now that the player
+    // runs in this document. The old window-message path also had to verify
+    // `e.source` against the iframe, because any page or extension could post
+    // a forged `equip_click`; with a direct callback the payload can only
+    // have come from the engine, so that check is gone rather than merely
+    // reimplemented.
+    return onWe3dNotify((payload) => {
       try {
-        if (e.data?.cmd !== "equip_click") return;
-        const entity = e.data?.data?.entity ?? e.data?.data?.name;
+        const msg = payload as { cmd?: unknown; data?: { entity?: unknown; name?: unknown } };
+        if (msg?.cmd !== "equip_click") return;
+        const entity = msg.data?.entity ?? msg.data?.name;
         if (typeof entity !== "string") return;
         const equipId = equipIdForEntity(equips, entity);
         if (equipId) onSelect(equipId);
       } catch (error) {
-        console.error("[useSceneSelection] scene message handling failed:", error);
+        console.error("[useSceneSelection] scene notify handling failed:", error);
       }
-    };
-    window.addEventListener("message", onMessage);
-    return () => window.removeEventListener("message", onMessage);
+    });
   }, [equips, onSelect]);
 }

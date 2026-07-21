@@ -1,53 +1,59 @@
-// Bridge to the We3D player iframe. The player page (player/VlkPlayerSA_ra.html)
-// listens for window messages of the shape { action, params } and invokes
-// WE3D_CAPI[action](...params) — see its `window.onmessage` handler. It posts
-// { cmd: "onstartup" } to its parent after the first rendered frame, and
-// forwards engine NotifyHostWindow payloads as parsed JSON.
+// Bridge to the We3D player.
+//
+// The player now runs as a canvas in THIS document (see we3d/player.ts and
+// we3d/We3DCanvas.tsx), not in an iframe. Every export below keeps the
+// signature it had in the iframe build, so callers did not change — but two
+// things are materially better:
+//
+//   - `we3dCall` is a direct CAPI invocation, not a postMessage. The old path
+//     was fire-and-forget across a frame boundary with no way to know whether
+//     the call landed. This one still does not throw — see its docstring for
+//     why a render-adjacent write must not — but it can at least tell a
+//     dropped call from a delivered one, which the postMessage path could not.
+//   - There is no `contentWindow` to reach through, so nothing here depends on
+//     same-origin any more.
+import { isPlayerReady, we3dCapi, type EntityProperty, type EntityRow } from "./player";
+
+export type { EntityRow, EntityProperty };
+
+//! Retained for the event page at `/`, which still embeds the player in an
+//! iframe. The BMS shell no longer uses it.
 export const WE3D_FRAME_ID = "we3d-frame";
 
+//! Invoke a CAPI action by name. Unknown actions and a down bridge are both
+//! no-ops rather than throws — this is called from render-adjacent code
+//! (status tint writes) where a throw would take out a subtree over a scene
+//! that simply is not up yet.
+//!
+//! A dropped call is logged at debug level, not warn: during the 60 s boot
+//! every write legitimately lands here, and warning on each would bury the
+//! real faults. Callers that need to know whether a write was delivered ask
+//! `we3dBridgeReady()` first — that is exactly what `commitTintChanges` does.
 export function we3dCall(action: string, ...params: unknown[]): void {
-  const frame = document.getElementById(WE3D_FRAME_ID) as HTMLIFrameElement | null;
-  frame?.contentWindow?.postMessage({ action, params }, "*");
+  const capi = we3dCapi() as unknown as Record<string, unknown> | null;
+  if (!capi) {
+    console.debug(`[we3d] ${action} dropped — bridge not up yet`);
+    return;
+  }
+  const fn = capi[action];
+  if (typeof fn !== "function") {
+    console.warn(`[we3d] unknown CAPI action: ${action}`);
+    return;
+  }
+  try {
+    (fn as (...a: unknown[]) => unknown).apply(capi, params);
+  } catch (err) {
+    console.error(`[we3d] CAPI ${action} threw:`, err);
+  }
 }
 
-// Same-origin, the CAPI is also directly reachable on the iframe's window —
-// used for calls with return values, which postMessage can't do.
-// The explorer is LAZY: it never pulls the whole tree, only one level at a
-// time via EntityChildren (roots for '', direct children for a name).
-export type EntityRow = {
-  name: string;
-  class: string;
-  childCount: number;
-  enabled: boolean;
-};
-export type EntityProperty = { name: string; value: string };
-
-type We3DCapi = {
-  EntityChildren: (name?: string) => EntityRow[] | null;
-  EntityProperties: (name: string) => EntityProperty[] | null;
-  EntitySetEnabled: (name: string, enabled: number) => void;
-  EntitySetProperty: (name: string, key: string, value: string) => void;
-  EntitySendMessage: (msg: number, name: string, varA?: unknown, varB?: unknown) => void;
-  MSG: Record<string, number>;
-  EntityGetChildren?: (name: string) => string;
-};
-
-function we3dCapi(): We3DCapi | null {
-  const frame = document.getElementById(WE3D_FRAME_ID) as HTMLIFrameElement | null;
-  const w = frame?.contentWindow as (Window & { WE3D_CAPI?: We3DCapi }) | null;
-  const capi = w?.WE3D_CAPI;
-  // EntityGetChildren is cwrap'd by Initialize(); before that the bridge is
-  // not ready even though the WE3D_CAPI object exists.
-  return capi && typeof capi.EntityGetChildren === "function" ? capi : null;
-}
-
-//! Whether the CAPI bridge is actually reachable right now — false until
-//! EntityGetChildren has been cwrap'd (see we3dCapi above), even though the
-//! WE3D_CAPI object itself may already exist on the frame's window. Callers
-//! that write to the scene (e.g. useEntityStatusTint) use this to tell a
-//! genuinely-delivered write from one the bridge silently swallowed.
+//! Whether the CAPI bridge is actually reachable right now. False until the
+//! engine has rendered its first frame and `Initialize()` has cwrap'd the
+//! entity calls, even though the CAPI object itself may already exist.
+//! Callers that write to the scene use this to tell a genuinely-delivered
+//! write from one the bridge silently swallowed.
 export function we3dBridgeReady(): boolean {
-  return we3dCapi() !== null;
+  return isPlayerReady();
 }
 
 //! One level of the entity tree: root entities for no/empty name, direct
@@ -79,5 +85,5 @@ export function we3dSetEntityProperty(name: string, key: string, value: string):
 //! the level's MessageReceived* timelines on it.
 export function we3dSendEntityMessage(msg: string, name: string, varA = "", varB = ""): void {
   const capi = we3dCapi();
-  if (capi && msg in capi.MSG) capi.EntitySendMessage(capi.MSG[msg], name, varA, varB);
+  if (capi && msg in capi.MSG) capi.EntitySendMessage(capi.MSG[msg]!, name, varA, varB);
 }

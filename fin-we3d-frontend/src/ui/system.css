@@ -1,0 +1,1024 @@
+/* ============================================================================
+   GLASS COCKPIT — the datacenter BMS design system
+   ============================================================================
+
+   One token set, two substrates.
+
+   SPATIAL modules render over the live 3D scene: translucent panels, backdrop
+   blur, the scene visible behind. DATA modules render on an opaque milled
+   surface: no blur, no translucency, full contrast.
+
+   `src/shell/modules.ts` is the code of record for which module is which —
+   do not restate the list here, it goes stale. (It already did: Device Detail
+   was spatial until its points table proved the paragraph below.) Graphics is
+   a further exception: it picks its substrate at RUNTIME from the active
+   2D/3D view rather than from its registry flag.
+
+   The split is not stylistic. Translucent panels over a moving 3D render
+   destroy legibility at density, and this is safety-adjacent software — an
+   alarm table must never be harder to read because the scene behind it
+   happened to pan onto a bright surface.
+
+   MOTION BUDGET: the alarm pulse is the only continuous animation in this
+   application. Everything else is a state transition of <=180ms, plus one
+   staggered entrance per module mount that never repeats. In a control room
+   movement means "look here"; spending it on decoration is a safety cost.
+   ========================================================================= */
+
+@import "../styles.css";
+
+:root {
+  /* ---- substrate ------------------------------------------------------ */
+  --bg-spatial: #041416;        /* behind the 3D scene */
+  --bg-data: #07191b;           /* milled surface for dense modules */
+  --bg-data-raised: #0a2124;    /* cards, table headers */
+  --bg-data-sunken: #051315;    /* wells, inputs, code */
+
+  /* ---- ink ------------------------------------------------------------ */
+  --ink-1: #eaf4f4;                       /* primary */
+  --ink-2: rgba(234, 244, 244, 0.68);     /* secondary — 7.4:1 on --bg-data */
+  --ink-3: rgba(234, 244, 244, 0.44);     /* muted — 4.6:1, AA at 14px+ */
+  --ink-4: rgba(234, 244, 244, 0.24);     /* decorative only, never text */
+
+  /* ---- line ----------------------------------------------------------- */
+  --line-1: rgba(234, 244, 244, 0.14);    /* default hairline */
+  --line-2: rgba(234, 244, 244, 0.24);    /* emphasised division */
+  --line-3: rgba(234, 244, 244, 0.07);    /* engraved grid */
+  --line-top: rgba(255, 255, 255, 0.06);  /* panel top highlight */
+
+  /* ---- accent --------------------------------------------------------- */
+  --accent: #00a0a0;
+  --accent-dim: rgba(0, 160, 160, 0.18);
+  --accent-line: rgba(0, 160, 160, 0.55);
+
+  /* ---- status — RESERVED. Never reused as a series colour. ------------ */
+  --st-ok: #00a0a0;
+  --st-warn: #e8a33d;
+  --st-alarm: #ff4d4d;
+  --st-stale: #6d8184;
+  --st-unknown-line: rgba(234, 244, 244, 0.55);
+
+  --st-ok-bg: rgba(0, 160, 160, 0.14);
+  --st-warn-bg: rgba(232, 163, 61, 0.14);
+  --st-alarm-bg: rgba(255, 77, 77, 0.14);
+  --st-stale-bg: rgba(109, 129, 132, 0.14);
+
+  /* ---- series — validated all-pairs (protan/deutan/tritan) against
+     --bg-data. Deliberately confined to hues the status palette does not
+     occupy, so a trend line can never be mistaken for a plant state.
+
+     Worst adjacent pair: ΔE 15.9 protan, 26.5 normal (OKLab ×100; ≥8 and ≥15
+     are the floors). Blue and violet were rejected — they collapse to ΔE 1.9
+     under protanopia at every step tried, which is why the safe hue space is
+     this small once status takes teal/amber/red/grey.
+
+     ⚠️ The validator that produced these is NOT checked into this repo; it
+     ships with the `dataviz` skill (scripts/validate_palette.js). Re-running
+     it is therefore not reproducible from this repo alone — if you change a
+     series token, re-validate with that tool or check it in first. Do not
+     eyeball it.
+
+     Capped at THREE: past three series, use small multiples. Do not add a
+     fourth. ------------------------------------------------------------ */
+  --series-1: #3987e5;   /* blue */
+  --series-2: #d55181;   /* magenta */
+  --series-3: #6d9628;   /* olive */
+
+  /* ---- type ----------------------------------------------------------- */
+  --font-display: "Archivo Variable", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  --t-micro: 9px;      /* tracked micro-caps — labels */
+  --t-tiny: 10px;
+  --t-small: 11px;
+  --t-body: 12px;
+  --t-mid: 14px;
+  --t-large: 18px;
+  --t-display: 24px;
+  --t-hero: 34px;
+  --t-mega: 48px;
+
+  /* ---- space — 4px base ----------------------------------------------- */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+  --s-7: 48px;
+
+  --spine-w: 60px;
+
+  /* ---- motion --------------------------------------------------------- */
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --dur: 160ms;
+}
+
+/* ---------------------------------------------------------------------- */
+/* Numerals. Every number in this application is monospaced with tabular
+   figures and a slashed zero. At 1 Hz updates proportional figures visibly
+   jitter as digit widths change, and an operator comparing a column of
+   readings needs the decimal points to line up. This is functional. */
+.num,
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums slashed-zero;
+  font-feature-settings: "tnum" 1, "zero" 1;
+}
+
+/* Tracked-out uppercase micro-caps — the system's label voice. */
+.cap {
+  font-family: var(--font-mono);
+  font-size: var(--t-micro);
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.cap-2 {
+  font-family: var(--font-mono);
+  font-size: var(--t-tiny);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+/* Display headings — Archivo, tracked, uppercase. `text-indent` compensates
+   for the trailing letter-space so tracked text stays optically aligned to
+   its left edge rather than sitting a few pixels short. */
+.title {
+  font-family: var(--font-display);
+  font-weight: 640;
+  letter-spacing: 0.2em;
+  text-indent: 0.2em;
+  text-transform: uppercase;
+  color: var(--ink-1);
+  margin: 0;
+}
+
+/* ============================ APP SHELL ================================ */
+
+.app {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-columns: var(--spine-w) 1fr;
+  background: var(--bg-spatial);
+  color: var(--ink-1);
+  font-family: var(--font-display);
+  overflow: hidden;
+}
+
+/* The scene layer sits behind the module outlet and is never unmounted —
+   remounting costs a 62 MB reload and up to 60 s of boot. Modules declare
+   whether they are spatial; the shell drives visibility here. */
+/* The scene is a framed instrument viewport, not a full-bleed backdrop:
+   centred in the module area with a machined bezel, so it reads as a
+   deliberate 3D window rather than wallpaper the chrome happens to sit on.
+   The inset leaves the module header clear at the top; `place-items: center`
+   keeps the viewport optically centred at any window size. */
+.scene-layer {
+  position: absolute;
+  inset: 0 0 0 var(--spine-w);
+  z-index: 0;
+  display: grid;
+  place-items: center;
+  padding: 76px var(--s-6) var(--s-6);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 420ms var(--ease), visibility 0s linear 420ms;
+}
+
+/* An empty box a module lays out to claim where the scene renders. It never
+   contains the iframe — the shell positions the scene layer over it. Sized
+   to take whatever height the column has left after the panels above it. */
+.scene-slot {
+  flex: 1 1 auto;
+  min-height: 260px;
+}
+
+/* Chrome laid over the scene viewport rather than stacked above it, so the
+   3D keeps the full height of its column. `pointer-events: none` is the point
+   of the treatment: a status read-out must never become a dead zone where a
+   camera drag mysteriously fails. Anything interactive added inside must opt
+   back in explicitly. */
+.scene-overlay {
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.scene-statusbar {
+  display: flex;
+  align-items: center;
+  gap: var(--s-5);
+  flex-wrap: wrap;
+  padding: var(--s-3) var(--s-4);
+  /* Reads over both a bright roof and a black void, which a flat translucent
+     fill does not: the gradient keeps contrast at the top where the text is
+     and releases the image below it. */
+  background: linear-gradient(
+    to bottom,
+    rgba(4, 20, 22, 0.88),
+    rgba(4, 20, 22, 0.72) 62%,
+    rgba(4, 20, 22, 0)
+  );
+}
+
+/* A module claimed the geometry: fill it exactly. */
+.scene-layer.has-slot {
+  padding: 0;
+}
+
+.scene-layer.has-slot .scene-viewport {
+  max-width: none;
+}
+
+.scene-viewport {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  /* Caps the viewport on ultrawide displays. Without it the scene stretches
+     to a letterbox slot and the building renders tiny in the middle of it. */
+  max-width: 1500px;
+  border: 1px solid var(--line-2);
+  background: var(--bg-spatial);
+  overflow: hidden;
+}
+
+.scene-layer.is-shown {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 420ms var(--ease), visibility 0s linear 0s;
+}
+
+.scene-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+
+/* Blocks pointer events to the scene while a data module is on top, without
+   unmounting it. `visibility:hidden` on the parent already does this, but
+   stating it defends against a later change that swaps to opacity alone. */
+.scene-layer:not(.is-shown) .scene-frame {
+  pointer-events: none;
+}
+
+/* Scene loading, scoped to the scene's own area. Deliberately not a
+   full-screen veil — see SceneLayer.tsx for why no module is ever blocked by
+   the 3D boot. */
+.scene-loading {
+  position: absolute;
+  inset: auto 0 0 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-5) var(--s-4);
+  background: linear-gradient(to top, rgba(4, 20, 22, 0.92), transparent);
+}
+
+.scene-loading-bar {
+  position: relative;
+  width: min(240px, 40vw);
+  height: 1px;
+  background: var(--line-1);
+  overflow: hidden;
+}
+
+.scene-loading-bar::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -35%;
+  width: 35%;
+  height: 100%;
+  background: var(--accent);
+  animation: scene-sweep 1.6s ease-in-out infinite;
+}
+
+@keyframes scene-sweep {
+  to { left: 100%; }
+}
+
+.outlet {
+  position: relative;
+  z-index: 1;
+  grid-column: 2;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* ---- the two substrates ---------------------------------------------- */
+
+.mod {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* DATA substrate: opaque, engraved. The grid is two 1px gradients at 32px —
+   it reads as machined metal at a glance and disappears entirely at reading
+   distance, which is the point. It must never compete with a data mark. */
+.mod-data {
+  background:
+    linear-gradient(var(--line-3) 1px, transparent 1px) 0 0 / 100% 32px,
+    linear-gradient(90deg, var(--line-3) 1px, transparent 1px) 0 0 / 32px 100%,
+    var(--bg-data);
+}
+
+/* SPATIAL substrate: nothing. The scene shows through; panels bring their
+   own translucency.
+
+   POINTER PASS-THROUGH — the rule that keeps the twin interactive.
+   The scene iframe sits BEHIND this module in the same stacking context, so
+   anything here that is a hit target steals the pointer from it. The module's
+   layout scaffolding (`.mod-head`, `.mod-body`, and the grid/stack wrapper
+   inside it) is full-bleed and invisible, and if any of it is hit-testable it
+   silently swallows every orbit, pan and zoom drag — the scene still renders,
+   so it looks like a dead 3D view rather than a CSS bug.
+
+   So: scaffolding is `none`, and only things an operator can actually see and
+   aim at get `auto` back. This previously read `.mod-spatial > * { auto }`,
+   which re-enabled `.mod-body` — a transparent element covering the whole
+   viewport — and made the scene completely uninteractive. */
+.mod-spatial {
+  background: transparent;
+  pointer-events: none;
+}
+
+.mod-spatial .mod-head,
+.mod-spatial .mod-body,
+.mod-spatial .mod-body > * {
+  pointer-events: none;
+}
+
+/* Visible chrome takes the pointer back. Descendants inherit `auto` from
+   these, so controls inside a panel keep working without being listed. */
+.mod-spatial .panel,
+.mod-spatial .banner,
+.mod-spatial .tile,
+.mod-spatial .tbl-wrap,
+.mod-spatial button,
+.mod-spatial a,
+.mod-spatial input,
+.mod-spatial select {
+  pointer-events: auto;
+}
+
+/* ---- module header --------------------------------------------------- */
+
+.mod-head {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-4);
+  padding: var(--s-5) var(--s-6) var(--s-4);
+  border-bottom: 1px solid var(--line-1);
+}
+
+.mod-spatial .mod-head {
+  border-bottom: 0;
+  padding-bottom: var(--s-3);
+}
+
+.mod-head h1 {
+  font-family: var(--font-display);
+  font-size: var(--t-large);
+  font-weight: 640;
+  letter-spacing: 0.22em;
+  text-indent: 0.22em;
+  text-transform: uppercase;
+  margin: 0;
+}
+
+.mod-head-note {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: var(--t-tiny);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.mod-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--s-5) var(--s-6) var(--s-6);
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-2) transparent;
+}
+
+.mod-body::-webkit-scrollbar { width: 8px; height: 8px; }
+.mod-body::-webkit-scrollbar-track { background: transparent; }
+.mod-body::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: 4px; }
+.mod-body::-webkit-scrollbar-thumb:hover { background: var(--ink-3); }
+
+/* One staggered entrance per module mount. Six steps, then nothing moves
+   again — a module that keeps animating on every state change is a module
+   an operator cannot read. */
+.stagger > * {
+  opacity: 0;
+  animation: rise 380ms var(--ease) forwards;
+}
+.stagger > *:nth-child(1) { animation-delay: 20ms; }
+.stagger > *:nth-child(2) { animation-delay: 70ms; }
+.stagger > *:nth-child(3) { animation-delay: 120ms; }
+.stagger > *:nth-child(4) { animation-delay: 170ms; }
+.stagger > *:nth-child(5) { animation-delay: 220ms; }
+.stagger > *:nth-child(n + 6) { animation-delay: 260ms; }
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ============================== SPINE ================================== */
+/* Navigation and plant vital signs are one object. An operator should never
+   have to leave a module to learn that something is alarming. */
+
+.spine {
+  grid-column: 1;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  background: var(--bg-data);
+  border-right: 1px solid var(--line-2);
+}
+
+.spine-mark {
+  flex: none;
+  height: 60px;
+  display: grid;
+  place-items: center;
+  border-bottom: 1px solid var(--line-1);
+  color: var(--accent);
+  font-family: var(--font-display);
+  font-size: var(--t-mid);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.spine-nav {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: var(--s-2) 0;
+  scrollbar-width: none;
+}
+.spine-nav::-webkit-scrollbar { display: none; }
+
+.spine-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  gap: 2px;
+  height: 46px;
+  border: 0;
+  border-left: 2px solid transparent;
+  background: none;
+  color: var(--ink-3);
+  cursor: pointer;
+  transition: color var(--dur) var(--ease), background var(--dur) var(--ease);
+}
+
+.spine-btn:hover { color: var(--ink-1); background: rgba(234, 244, 244, 0.05); }
+.spine-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+.spine-btn.is-active {
+  color: var(--ink-1);
+  border-left-color: var(--accent);
+  background: var(--accent-dim);
+}
+
+.spine-glyph { font-size: 15px; line-height: 1; }
+
+.spine-btn-label {
+  font-family: var(--font-mono);
+  font-size: 7px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+/* A count badge on the nav item, so alarms announce themselves from any
+   module. Absolute so it never shifts the glyph's optical centre. */
+.spine-badge {
+  position: absolute;
+  top: 6px;
+  right: 7px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 7px;
+  background: var(--st-alarm);
+  color: #1a0505;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 14px;
+  text-align: center;
+}
+
+.spine-badge.is-warn { background: var(--st-warn); color: #1a1204; }
+
+/* ---- vitals, fused into the same rail -------------------------------- */
+
+.spine-vitals {
+  flex: none;
+  border-top: 1px solid var(--line-1);
+  padding: var(--s-3) var(--s-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  align-items: center;
+}
+
+.vital {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+}
+
+.vital-label {
+  font-family: var(--font-mono);
+  font-size: 7px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-4);
+}
+
+.vital-value {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums slashed-zero;
+  font-size: var(--t-body);
+  color: var(--ink-1);
+}
+
+/* Stacked alarm micro-bar: segment widths are proportional to counts. */
+.vital-bar {
+  display: flex;
+  width: 40px;
+  height: 4px;
+  background: var(--line-1);
+  overflow: hidden;
+}
+.vital-seg { height: 100%; }
+.vital-seg-alarm { background: var(--st-alarm); }
+.vital-seg-warn { background: var(--st-warn); }
+.vital-seg-ok { background: var(--st-ok); }
+
+/* ============================== PANEL ================================== */
+/* Flush, not floating. No drop shadows anywhere in this system — a shadow
+   reads as "web app card"; a control panel is machined into its surface. */
+
+.panel {
+  position: relative;
+  background: var(--bg-data-raised);
+  border: 1px solid var(--line-1);
+  border-top-color: var(--line-top);
+}
+
+.mod-spatial .panel {
+  background: rgba(4, 20, 22, 0.74);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-3) var(--s-4);
+  border-bottom: 1px solid var(--line-1);
+}
+
+.panel-head .cap { flex: 1; }
+.panel-body { padding: var(--s-4); }
+.panel-body-flush { padding: 0; }
+
+/* Machined corner ticks — the instrument-bezel motif. Applied to the scene
+   window and to hero panels. Pure decoration, so aria-hidden by construction
+   (::before/::after are not exposed to AT). */
+.bezel::before,
+.bezel::after {
+  content: "";
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-color: var(--accent-line);
+  border-style: solid;
+  pointer-events: none;
+}
+.bezel::before { top: -1px; left: -1px; border-width: 1px 0 0 1px; }
+.bezel::after { bottom: -1px; right: -1px; border-width: 0 1px 1px 0; }
+
+/* ============================ STAT TILE ================================ */
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: var(--s-3);
+}
+
+.tile {
+  position: relative;
+  padding: var(--s-4);
+  background: var(--bg-data-raised);
+  border: 1px solid var(--line-1);
+  border-top-color: var(--line-top);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  min-width: 0;
+}
+
+.tile-label {
+  font-family: var(--font-mono);
+  font-size: var(--t-micro);
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.tile-value {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums slashed-zero;
+  font-size: var(--t-hero);
+  line-height: 1;
+  color: var(--ink-1);
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+  min-width: 0;
+}
+
+.tile-unit {
+  font-size: var(--t-body);
+  color: var(--ink-3);
+  letter-spacing: 0.06em;
+}
+
+.tile-sub {
+  font-family: var(--font-mono);
+  font-size: var(--t-tiny);
+  color: var(--ink-3);
+  line-height: 1.5;
+}
+
+.tile-accent-ok { border-left: 2px solid var(--st-ok); }
+.tile-accent-warn { border-left: 2px solid var(--st-warn); }
+.tile-accent-alarm { border-left: 2px solid var(--st-alarm); }
+.tile-accent-stale { border-left: 2px solid var(--st-stale); }
+
+/* ============================== TABLE ================================== */
+/* Dense by default: 28px rows, hairline separators, sticky header. */
+
+.tbl-wrap {
+  overflow: auto;
+  border: 1px solid var(--line-1);
+  background: var(--bg-data-raised);
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-2) transparent;
+}
+.tbl-wrap::-webkit-scrollbar { width: 8px; height: 8px; }
+.tbl-wrap::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: 4px; }
+
+.tbl {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-family: var(--font-mono);
+  font-size: var(--t-small);
+}
+
+.tbl thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: var(--s-2) var(--s-3);
+  background: var(--bg-data-sunken);
+  border-bottom: 1px solid var(--line-2);
+  font-size: var(--t-micro);
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.tbl th.is-num, .tbl td.is-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums slashed-zero;
+}
+
+.tbl tbody td {
+  padding: var(--s-2) var(--s-3);
+  border-bottom: 1px solid var(--line-3);
+  color: var(--ink-2);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.tbl tbody tr:hover td { background: rgba(234, 244, 244, 0.04); }
+
+.tbl tbody tr.is-selected td {
+  background: var(--accent-dim);
+  color: var(--ink-1);
+}
+
+.tbl tbody tr.is-clickable { cursor: pointer; }
+.tbl td.is-strong { color: var(--ink-1); }
+
+/* A sortable header is a button, not a th with a click handler — keyboard
+   users must be able to reach and operate it. */
+.tbl-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+}
+.tbl-sort:hover { color: var(--ink-1); }
+.tbl-sort-arrow { color: var(--accent); font-size: 8px; }
+
+/* ============================= CONTROLS ================================ */
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  flex-wrap: wrap;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid var(--line-1);
+  background: transparent;
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: var(--t-tiny);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: color var(--dur) var(--ease), border-color var(--dur) var(--ease),
+    background var(--dur) var(--ease);
+}
+
+.chip:hover { color: var(--ink-1); border-color: var(--line-2); }
+.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.chip.is-active {
+  color: var(--ink-1);
+  border-color: var(--accent);
+  background: var(--accent-dim);
+}
+
+.chip-count {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
+}
+.chip.is-active .chip-count { color: var(--ink-2); }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--line-2);
+  background: transparent;
+  color: var(--ink-1);
+  font-family: var(--font-mono);
+  font-size: var(--t-tiny);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color var(--dur) var(--ease), background var(--dur) var(--ease);
+}
+.btn:hover { border-color: var(--accent); background: var(--accent-dim); }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn:disabled:hover { border-color: var(--line-2); background: transparent; }
+
+.btn-primary { border-color: var(--accent); background: var(--accent-dim); }
+.btn-danger { border-color: rgba(255, 77, 77, 0.5); color: var(--st-alarm); }
+.btn-danger:hover { background: var(--st-alarm-bg); border-color: var(--st-alarm); }
+
+.input,
+.select {
+  padding: 6px 10px;
+  border: 1px solid var(--line-1);
+  background: var(--bg-data-sunken);
+  color: var(--ink-1);
+  font-family: var(--font-mono);
+  font-size: var(--t-small);
+}
+.input:focus, .select:focus { outline: none; border-color: var(--accent); }
+.input::placeholder { color: var(--ink-4); }
+
+/* ============================== STATUS ================================= */
+/* Status is NEVER colour alone. Every state carries a distinct glyph and an
+   accessible label. Control rooms have colour-vision-deficient operators and
+   red-versus-amber is exactly the confusion that costs someone a data hall. */
+
+.sg { font-size: 11px; line-height: 1; display: inline-block; }
+.sg-ok { color: var(--st-ok); }
+.sg-warn { color: var(--st-warn); }
+.sg-alarm { color: var(--st-alarm); animation: sg-pulse 1.2s ease-in-out infinite; }
+.sg-stale { color: var(--st-stale); }
+.sg-unknown { color: var(--st-unknown-line); }
+
+/* The one continuous animation in the application. */
+@keyframes sg-pulse { 50% { opacity: 0.32; } }
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  font-family: var(--font-mono);
+  font-size: var(--t-micro);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  border: 1px solid transparent;
+}
+.pill-ok { background: var(--st-ok-bg); border-color: var(--st-ok); color: var(--st-ok); }
+.pill-warn { background: var(--st-warn-bg); border-color: var(--st-warn); color: var(--st-warn); }
+.pill-alarm { background: var(--st-alarm-bg); border-color: var(--st-alarm); color: var(--st-alarm); }
+.pill-stale { background: var(--st-stale-bg); border-color: var(--st-stale); color: var(--ink-2); }
+.pill-unknown { border-color: var(--st-unknown-line); border-style: dashed; color: var(--ink-2); }
+
+/* ============================== CHARTS ================================= */
+
+.chart { display: block; width: 100%; overflow: visible; }
+.chart-grid { stroke: var(--line-3); stroke-width: 1; }
+.chart-axis { stroke: var(--line-1); stroke-width: 1; }
+
+.chart-label {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  fill: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 2px lines, per the mark spec. `vector-effect` keeps stroke width honest if
+   the SVG is ever scaled by a viewBox that isn't 1:1. */
+.chart-line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.chart-area { stroke: none; opacity: 0.14; }
+
+.chart-band-warn { fill: var(--st-warn); opacity: 0.07; }
+.chart-band-alarm { fill: var(--st-alarm); opacity: 0.07; }
+.chart-limit { stroke-width: 1; stroke-dasharray: 3 3; }
+.chart-limit-warn { stroke: var(--st-warn); opacity: 0.55; }
+.chart-limit-alarm { stroke: var(--st-alarm); opacity: 0.55; }
+
+.chart-crosshair { stroke: var(--ink-3); stroke-width: 1; stroke-dasharray: 2 3; }
+.chart-dot { stroke: var(--bg-data-raised); stroke-width: 2; }
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  font-family: var(--font-mono);
+  font-size: var(--t-tiny);
+  color: var(--ink-2);
+}
+.legend-item { display: inline-flex; align-items: center; gap: 6px; }
+.legend-swatch { width: 10px; height: 2px; flex: none; }
+
+/* Tooltip. Absolutely positioned by the chart; `pointer-events: none` so it
+   can never eat the hover that spawned it. */
+.tip {
+  position: absolute;
+  z-index: 10;
+  pointer-events: none;
+  padding: var(--s-2) var(--s-3);
+  background: rgba(4, 20, 22, 0.96);
+  border: 1px solid var(--line-2);
+  font-family: var(--font-mono);
+  font-size: var(--t-tiny);
+  color: var(--ink-1);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums slashed-zero;
+}
+.tip-row { display: flex; align-items: center; gap: 6px; }
+.tip-label { color: var(--ink-3); }
+
+/* Sparkline — inline, no axes, used in table cells and the spine. */
+.spark { display: block; overflow: visible; }
+.spark-line { fill: none; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+
+/* ============================== MISC =================================== */
+
+.grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--s-3); }
+.grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--s-3); }
+.stack { display: flex; flex-direction: column; gap: var(--s-3); }
+.row { display: flex; align-items: center; gap: var(--s-3); }
+.spacer { flex: 1; }
+
+.empty {
+  padding: var(--s-7) var(--s-4);
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: var(--t-small);
+  color: var(--ink-3);
+  line-height: 1.7;
+}
+
+.meter {
+  position: relative;
+  height: 4px;
+  background: var(--line-1);
+  overflow: hidden;
+}
+.meter-fill { position: absolute; inset: 0 auto 0 0; background: var(--accent); }
+.meter-fill-warn { background: var(--st-warn); }
+.meter-fill-alarm { background: var(--st-alarm); }
+
+.kv { display: grid; grid-template-columns: minmax(90px, auto) 1fr; gap: var(--s-2) var(--s-3); }
+.kv dt {
+  font-family: var(--font-mono);
+  font-size: var(--t-tiny);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.kv dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--t-small);
+  color: var(--ink-1);
+  font-variant-numeric: tabular-nums slashed-zero;
+}
+
+/* Screen-reader-only. Status glyphs pair a visible mark with one of these so
+   the state is announced, not just seen. */
+.sr {
+  position: absolute;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.banner {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  border: 1px solid var(--st-alarm);
+  background: var(--st-alarm-bg);
+  font-family: var(--font-mono);
+  font-size: var(--t-small);
+  color: var(--ink-1);
+}
+.banner-warn { border-color: var(--st-warn); background: var(--st-warn-bg); }
+
+/* ---------------------------------------------------------------------- */
+/* Honour the OS reduced-motion setting everywhere, including the alarm
+   pulse. An operator who has asked for no motion gets none — the glyph and
+   the colour still carry the state, so nothing is lost. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .stagger > * { opacity: 1; }
+}

@@ -15,6 +15,7 @@
 import { memo, type CSSProperties } from "react";
 
 import { We3DCanvas } from "../we3d/We3DCanvas";
+import { appUrl } from "../we3d/appBase";
 import type { PlayerParams } from "../we3d/player";
 import type { SlotRect } from "./sceneSlot";
 
@@ -22,8 +23,14 @@ import type { SlotRect } from "./sceneSlot";
 // the player top-level there is no separate URL to hang them on, so they are
 // handed to the module directly (see we3d/player.ts). The app's own address
 // bar stays clean.
+//
+// `OpenFile` goes through `appUrl` so the package resolves when the app is
+// mounted under a path prefix (see we3d/appBase.ts). A value starting with
+// `/` is used by the engine verbatim, so at the app's own origin this is
+// byte-identical to the literal it replaced.
+//
 const SCENE_PARAMS: PlayerParams = {
-  OpenFile: "/Siemens_138.vpk",
+  OpenFile: appUrl("/Siemens_138.vpk"),
   "vlk.airflow.gpu": "1",
 };
 

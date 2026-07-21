@@ -25,6 +25,14 @@
 // itself from `Module["Params"]` before merging `location.search`, so params
 // are passed as an object instead — same effect, app URL untouched.
 
+import { appBase, appUrl } from "./appBase";
+
+// Root-absolute at the app's own origin, prefixed when the app is mounted
+// under a path (see we3d/appBase.ts). Emscripten derives `scriptDirectory`
+// from THIS url in order to fetch the `.wasm`, so prefixing the script also
+// moves the `.wasm` fetch — which is what we want, and why the binary needs
+// no separate handling. Resolved lazily: `location` must be read at boot, not
+// at import, so a test can import this module without a browser URL.
 const PLAYER_SCRIPT = "/niLang/We3D_ra.js";
 
 //! Engine params. `OpenFile` is the scene package; the rest are engine
@@ -157,7 +165,7 @@ export function bootPlayer(canvas: HTMLCanvasElement, params: PlayerParams): Pro
   }
   bootCanvas = canvas;
 
-  booting = loadScript(PLAYER_SCRIPT).then(() => {
+  booting = loadScript(appUrl(PLAYER_SCRIPT)).then(() => {
     const create = window.createDefaultNiModule;
     if (!create) throw new Error("[we3d] createDefaultNiModule missing after script load");
 
@@ -214,7 +222,25 @@ export function bootPlayer(canvas: HTMLCanvasElement, params: PlayerParams): Pro
       // here (712 KB, 2026-07), so its path derivation is not evidence about
       // this one. Re-run the A/B after any player upgrade; if a newer build
       // stops needing this, delete it rather than carrying it forever.
-      NIAPP_CONFIG: { exePath: "/Work/niLang/We3D_ra.html" },
+      // `exePath` — see the note above; do not remove.
+      //
+      // `baseUrl` — THE SECOND LOAD-BEARING LINE, and it only matters when the
+      // app is mounted under a path prefix. The engine computes its own
+      // `baseUrl` by searching `location.pathname` for the literal substring
+      // `/bin/web-js`; running top-level the page is `/bms`, there is no such
+      // marker, so it falls back to `""` and fetches every engine data tree
+      // ROOT-absolute (`/niLang/data/niUI`, `/Vlk/data/niPainter`). At the
+      // app's own origin that is correct and this override is a no-op —
+      // `appBase()` returns `""`, so this is exactly `location.origin`, which
+      // is what the engine would have computed. Under a prefix it is the
+      // difference between the scene booting and every asset 404ing.
+      //
+      // `<base href>` cannot substitute: the engine concatenates these into
+      // fully-absolute URLs before use, and absolute URLs ignore `<base>`.
+      NIAPP_CONFIG: {
+        exePath: "/Work/niLang/We3D_ra.html",
+        baseUrl: window.location.origin + appBase(),
+      },
       notifyHostHandlers: {
         FirstRenderVlkPlayer: (aModule: NiModule) => {
           capi = aModule.WE3D_CAPI ?? null;

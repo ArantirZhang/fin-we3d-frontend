@@ -1,5 +1,6 @@
-// The westack datacenter dataset, reached through the dev server's
-// same-origin `/westack/api/` proxy (westackProxy.ts).
+// The westack datacenter dataset. Requests go through the shared wsFetch
+// transport (../we3d/westackTransport.ts): the /westack/api dev proxy when
+// standalone, /api + the user's session auth when hosted under a westack mount.
 //
 // The FIN-haystack import carries the authoritative BIM mapping: every
 // datacenter equip (32 racks + 36 vents) has `properties.dcKind`,
@@ -13,6 +14,8 @@
 // the checked-in fixture); it backs the tag-selection detail panel only.
 // Folding westack into the full ConfigStore/PointSource swap is the planned
 // follow-up (config-local.ts: "FinRecordConfigStore arrives later").
+
+import { wsFetch, type FetchFn } from "../we3d/westackTransport";
 
 export type WestackDcEquip = {
   id: string;
@@ -37,8 +40,6 @@ type WestackEntity = {
   markers?: unknown;
   properties?: Record<string, unknown>;
 };
-
-type FetchFn = (input: string, init?: RequestInit) => Promise<Response>;
 
 //! Trailing `_<digits>` of a BIM node name → element id, or null. This is
 //! the join key between a tag pin and its westack equip.
@@ -98,23 +99,23 @@ export async function writeWestackPointValue(
   value: number | string | boolean,
   fetchImpl: FetchFn = fetch,
 ): Promise<void> {
-  const res = await fetchImpl(`/westack/api/entities/${encodeURIComponent(pointId)}/value`, {
+  const res = await wsFetch(`/entities/${encodeURIComponent(pointId)}/value`, {
     method: "PUT",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ value }),
-  });
+  }, fetchImpl);
   if (!res.ok) throw new Error(`westack write ${res.status}`);
 }
 
-async function getItems(url: string, fetchImpl: FetchFn): Promise<unknown> {
-  const res = await fetchImpl(url);
+async function getItems(path: string, fetchImpl: FetchFn): Promise<unknown> {
+  const res = await wsFetch(path, {}, fetchImpl);
   if (!res.ok) throw new Error(`westack ${res.status}`);
   const body = (await res.json()) as { items?: unknown };
   return body?.items ?? [];
 }
 
 export async function fetchWestackDcEquips(fetchImpl: FetchFn = fetch): Promise<WestackDcEquip[]> {
-  return mapDcEquips(await getItems("/westack/api/entities?limit=500", fetchImpl));
+  return mapDcEquips(await getItems("/entities?limit=500", fetchImpl));
 }
 
 export async function fetchWestackEquipPoints(
@@ -122,6 +123,6 @@ export async function fetchWestackEquipPoints(
   fetchImpl: FetchFn = fetch,
 ): Promise<WestackPoint[]> {
   return mapEquipPoints(
-    await getItems(`/westack/api/entities/${encodeURIComponent(equipId)}/children`, fetchImpl),
+    await getItems(`/entities/${encodeURIComponent(equipId)}/children`, fetchImpl),
   );
 }

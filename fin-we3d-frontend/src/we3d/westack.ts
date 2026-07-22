@@ -1,53 +1,12 @@
-// Browser client for westack. Two transports, chosen at call time:
-//
-//  • STANDALONE (the dev/prod Bun server, server.ts): westack is reached
-//    through the same-origin `/westack/api` proxy, which injects a server-side
-//    token (see westackProxy.ts) — the app needs no auth of its own.
-//  • HOSTED under a westack mount (`/apps/<slug>/`, the static build or the
-//    ~dev proxy): there is NO proxy. The app is same-origin with westack
-//    itself, so it calls `/api` directly and authenticates with the USER's own
-//    session (refresh cookie → access token) — the same pattern westack's app
-//    runtime shim uses.
-//
-// `appBase()` is "" only when standalone, so it discriminates the two without a
-// build-time flag. Kept dependency-free/framework-free and unit-testable with a
-// stubbed `fetch` (in tests appBase() is "" → the standalone /westack/api path).
-import { appBase } from "./appBase";
-
-const hosted = (): boolean => appBase() !== "";
-const apiBase = (): string => (hosted() ? "/api" : "/westack/api");
+// Browser client for westack's entity API — the binding engine + the modal.
+// The standalone-vs-hosted transport (the /westack/api proxy vs /api + session
+// auth) lives in westackTransport.ts and is shared with dc/westack-dc.ts. Kept
+// dependency-free/framework-free and unit-testable with a stubbed `fetch`.
+import { wsFetch } from "./westackTransport";
 
 export type WsRow = { id: string; name: string; markers: string[]; hasValue: boolean };
 
 type RawEntity = { id: string; name: string; markers?: string[]; properties?: Record<string, unknown> };
-
-// Cached access token for the hosted path; fetched lazily and on any 401.
-let accessToken: string | null = null;
-async function refreshAccessToken(): Promise<string> {
-  const res = await fetch("/auth/refresh", { method: "POST", credentials: "include" });
-  if (!res.ok) throw new Error(`westack /auth/refresh → ${res.status}`);
-  const body = (await res.json()) as { accessToken?: string };
-  if (!body.accessToken) throw new Error("westack /auth/refresh returned no accessToken");
-  accessToken = body.accessToken;
-  return accessToken;
-}
-
-/** Fetch a westack API path. Standalone: straight through the token-injecting
- * proxy. Hosted: attach the session Bearer token, retrying once on a 401 with a
- * freshly refreshed token (the 15-minute access token expiring mid-session). */
-async function wsFetch(path: string, init: RequestInit = {}): Promise<Response> {
-  const url = `${apiBase()}${path}`;
-  if (!hosted()) return fetch(url, init);
-  const send = (tok: string): Promise<Response> =>
-    fetch(url, {
-      ...init,
-      credentials: "include",
-      headers: { ...(init.headers as Record<string, string> | undefined), authorization: `Bearer ${tok}` },
-    });
-  let res = await send(accessToken ?? (await refreshAccessToken()));
-  if (res.status === 401) res = await send(await refreshAccessToken());
-  return res;
-}
 
 async function getJson(path: string): Promise<any> {
   const res = await wsFetch(path);

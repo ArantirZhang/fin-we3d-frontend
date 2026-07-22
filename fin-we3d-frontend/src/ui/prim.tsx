@@ -162,3 +162,59 @@ export function Meter({ value, status }: { value: number; status?: "warn" | "ala
     </div>
   );
 }
+
+//! A centered overlay dialog. Click on the scrim (or the close button) fires
+//! `onClose`; clicks inside the panel are stopped from bubbling to the scrim.
+export function Modal({
+  title,
+  onClose,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+      onClick={onClose}
+      style={{
+        position: "fixed",
+        inset: 0,
+        background: "rgba(0,0,0,0.55)",
+        display: "grid",
+        placeItems: "center",
+        zIndex: 1000,
+      }}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          width: "min(920px, 92vw)",
+          maxHeight: "88vh",
+          overflow: "hidden",
+          display: "flex",
+          flexDirection: "column",
+          background: "var(--bg-1, #14171c)",
+          border: "1px solid var(--line-1)",
+          borderRadius: 8,
+        }}
+      >
+        <header
+          className="row"
+          style={{
+            justifyContent: "space-between",
+            padding: "var(--s-3)",
+            borderBottom: "1px solid var(--line-1)",
+          }}
+        >
+          <span className="cap" style={{ letterSpacing: "0.14em" }}>{title}</span>
+          <button type="button" className="btn-ghost" onClick={onClose} aria-label="Close">✕</button>
+        </header>
+        <div style={{ padding: "var(--s-3)", overflow: "auto" }}>{children}</div>
+      </div>
+    </div>
+  );
+}

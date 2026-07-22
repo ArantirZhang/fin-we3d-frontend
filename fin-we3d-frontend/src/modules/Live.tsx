@@ -25,6 +25,8 @@ import { useSceneSlot } from "../shell/sceneSlot";
 import { FloorPlan, PLAN_HALL_ID } from "../ui/FloorPlan";
 import { Chip, Empty, Module, Panel, age } from "../ui/prim";
 import { StatusGlyph, STATUS_LABEL } from "../ui/StatusGlyph";
+import { useSceneBindings } from "../we3d/useSceneBindings";
+import { BindingModal } from "../we3d/BindingModal";
 
 const STATUS_ORDER: Status[] = ["alarm", "warn", "stale", "unknown", "ok"];
 
@@ -48,6 +50,8 @@ export function LiveModule() {
   // the scene back to its default geometry instead of stranding it over the
   // plan. Do not hoist this div out of the conditional.
   const sceneSlot = useSceneSlot<HTMLDivElement>();
+  const { bindings, saveAll, loadError } = useSceneBindings();
+  const [bindingsOpen, setBindingsOpen] = useState(false);
 
   // 3D → UI selection. The probe on 2026-07-20 established that this scene
   // does not emit equip_click for rack entities (the rack geometry is baked
@@ -127,6 +131,9 @@ export function LiveModule() {
           </Chip>
           <Chip active={view === "scene"} onClick={() => setView("scene")}>
             3D scene
+          </Chip>
+          <Chip active={bindingsOpen} onClick={() => setBindingsOpen(true)}>
+            {loadError ? "⚠ Bindings" : "⚙ Bindings"}
           </Chip>
         </div>
       }
@@ -347,6 +354,14 @@ export function LiveModule() {
         )}
         </div>
       </div>
+
+      {bindingsOpen && (
+        <BindingModal
+          bindings={bindings}
+          onClose={() => setBindingsOpen(false)}
+          onSave={saveAll}
+        />
+      )}
     </Module>
   );
 }

@@ -53,7 +53,48 @@ function readTags(entity: string): BimTag[] {
   }
 }
 
-export function TagOverlay() {
+//! Canonical per-tag signature for seed reconciliation. Normalizes the
+//! engine's round-trip quirks: color comes back uppercased with an explicit
+//! alpha ("#ffb020" -> "#FFB020FF"), visible as 0/1, offset always present.
+function tagSignature(t: {
+  node: string;
+  text?: string;
+  color?: string;
+  offset?: [number, number, number] | number[];
+  size?: number;
+  visible?: number | boolean;
+}): string {
+  let color = (t.color ?? "").toUpperCase();
+  if (/^#[0-9A-F]{6}$/.test(color)) color += "FF";
+  const off = t.offset ?? [0, 0, 0];
+  const visible = t.visible === 0 || t.visible === false ? 0 : 1;
+  return [t.node, t.text ?? "", color, off.join(","), t.size ?? "", visible].join("|");
+}
+
+//! Page-side gating props. The overlay must stay MOUNTED while hidden or
+//! filtered: engine pushes only fire when the camera or tag list changes, so
+//! an unmount would blank every pin until the next camera move. `hidden`
+//! collapses the root; `filterNode` prunes pins at render time; `onTagClick`
+//! makes pins interactive — only nodes passing `clickableNode` (default: all)
+//! get the pointer affordance and the click handler.
+export type TagOverlayProps = {
+  hidden?: boolean;
+  filterNode?: (node: string) => boolean;
+  onTagClick?: (node: string) => void;
+  clickableNode?: (node: string) => boolean;
+  //! Node whose pin renders the selected marker (ring + full-colour border,
+  //! raised above overlapping pins). The page owns selection; passing it down
+  //! keeps list-driven and pin-driven selection visually identical.
+  selectedNode?: string | null;
+};
+
+export function TagOverlay({
+  hidden,
+  filterNode,
+  onTagClick,
+  clickableNode,
+  selectedNode,
+}: TagOverlayProps = {}) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const pinRefs = useRef(new Map<string, HTMLDivElement>());
   const [rows, setRows] = useState<TagRow[]>([]);
@@ -106,6 +147,14 @@ export function TagOverlay() {
     [],
   );
 
+  // Re-apply after EVERY commit: a pin re-entering the tree (filter toggled
+  // back on, overlay un-hidden) mounts display:none and would otherwise wait
+  // up to a full heal tick for its stored position. Cheap — apply() is
+  // value-guarded style writes only.
+  useEffect(() => {
+    applyRef.current();
+  });
+
   // Track the overlay's CSS box without hot-path layout reads.
   useEffect(() => {
     const root = rootRef.current;
@@ -133,15 +182,18 @@ export function TagOverlay() {
         }
         const next: TagRow[] = [];
         for (const entity of primsRef.current) {
-          // Engine tags are session-transient: a primitive whose tags_json
-          // has never been written this session gets the app's seed set.
-          // Empty STRING means never-written; an authored-but-empty list
-          // reads as {"tags":[]} and is respected, not clobbered.
-          if (
-            TAG_SEEDS[entity] &&
-            we3dEntityGetProperty(entity, "tags_json") === ""
-          ) {
-            we3dCapi()?.EntitySetProperty(entity, "tags", { tags: TAG_SEEDS[entity] });
+          // tagSeeds.ts is authoritative for seeded primitives: engine tags
+          // are session-transient AND the seed file can change while a page
+          // is already running (HMR), so the empty-check alone left stale
+          // sets behind. Reconcile by normalized signature — writes only
+          // when the engine's list actually differs from the seeds.
+          const seeds = TAG_SEEDS[entity];
+          if (seeds) {
+            const current = readTags(entity).map(tagSignature).join(";");
+            const wanted = seeds.map(tagSignature).join(";");
+            if (current !== wanted) {
+              we3dCapi()?.EntitySetProperty(entity, "tags", { tags: seeds });
+            }
           }
           if (we3dEntityAbsoluteEnabled(entity) !== 1) {
             posRef.current.delete(entity); // stale coordinates must not linger
@@ -188,18 +240,40 @@ export function TagOverlay() {
         inset: 0,
         overflow: "hidden",
         pointerEvents: "none",
+        display: hidden ? "none" : undefined,
       }}
     >
-      {rows.map((row) => (
+      {rows
+        .filter((row) => !filterNode || filterNode(row.tag.node))
+        .map((row) => {
+          const clickable =
+            onTagClick !== undefined && (clickableNode ? clickableNode(row.tag.node) : true);
+          const isSelected = selectedNode === row.tag.node;
+          const color = row.tag.color ?? "var(--ink-1)";
+          return (
         <div
           key={row.key}
+          data-selected={isSelected || undefined}
           ref={(el) => {
             if (el) pinRefs.current.set(row.key, el);
             else pinRefs.current.delete(row.key);
           }}
-          style={{ position: "absolute", left: 0, top: 0, display: "none" }}
+          onClick={clickable ? () => onTagClick(row.tag.node) : undefined}
+          style={{
+            position: "absolute",
+            left: 0,
+            top: 0,
+            display: "none",
+            // The ROOT is pointer-events none so camera drags pass through to
+            // the viewport; a clickable pin opts back in for itself only.
+            pointerEvents: clickable ? "auto" : undefined,
+            cursor: clickable ? "pointer" : undefined,
+            // The selected pin must not drown among 68 overlapping neighbours.
+            zIndex: isSelected ? 1 : undefined,
+          }}
         >
-          {/* anchor dot, centred on the projected point */}
+          {/* anchor dot, centred on the projected point; the selected pin
+              gains a halo ring in its own colour */}
           <div
             style={{
               position: "absolute",
@@ -208,8 +282,10 @@ export function TagOverlay() {
               width: 8,
               height: 8,
               borderRadius: "50%",
-              background: row.tag.color ?? "var(--ink-1)",
-              boxShadow: "0 0 0 2px rgba(0,0,0,0.55)",
+              background: color,
+              boxShadow: isSelected
+                ? `0 0 0 2px rgba(0,0,0,0.55), 0 0 0 4px ${color}`
+                : "0 0 0 2px rgba(0,0,0,0.55)",
             }}
           />
           {/* label chip, floating above the dot */}
@@ -221,8 +297,8 @@ export function TagOverlay() {
               bottom: 8,
               whiteSpace: "nowrap",
               padding: "2px 8px",
-              background: "rgba(4, 14, 16, 0.82)",
-              border: "1px solid var(--line-2)",
+              background: isSelected ? "rgba(4, 22, 26, 0.95)" : "rgba(4, 14, 16, 0.82)",
+              border: isSelected ? `1px solid ${color}` : "1px solid var(--line-2)",
               borderLeft: `2px solid ${row.tag.color ?? "var(--ink-2)"}`,
               color: "var(--ink-1)",
               letterSpacing: "0.08em",
@@ -231,7 +307,8 @@ export function TagOverlay() {
             {row.tag.text ?? row.tag.node}
           </div>
         </div>
-      ))}
+          );
+        })}
     </div>
   );
 }

@@ -21,6 +21,9 @@ import { usePlant } from "../dc/plant";
 import type { Status } from "../dc/status";
 import { hallCommands, runSceneCommands } from "../scene/commands";
 import { TagOverlay } from "../scene/TagOverlay";
+import { bimElementIdOfNode } from "../dc/westack-dc";
+import { useWestackDcEquips, useWestackEquipPoints } from "../dc/useWestackDc";
+import { TAG_SEEDS, tagCategory, tagEquipIds, type TagCategory } from "../scene/tagSeeds";
 import { focusEntity, useSceneSelection } from "../scene/useSceneSelection";
 import { useSceneSlot } from "../shell/sceneSlot";
 import { FloorPlan, PLAN_HALL_ID } from "../ui/FloorPlan";
@@ -53,6 +56,51 @@ export function LiveModule() {
   const sceneSlot = useSceneSlot<HTMLDivElement>();
   const { bindings, saveAll, loadError, lastWrites } = useSceneBindings();
   const [bindingsOpen, setBindingsOpen] = useState(false);
+
+  // BIM tag pins live on the 3F data hall's BIM model, so they only make
+  // sense while that storey is the one on screen — every other storey (and
+  // the whole-building view) hides them. Categories toggle independently.
+  const [tagCats, setTagCats] = useState<Set<TagCategory>>(
+    () => new Set<TagCategory>(["rack", "return", "supply"]),
+  );
+  const toggleTagCat = (c: TagCategory) =>
+    setTagCats((prev) => {
+      const next = new Set(prev);
+      if (next.has(c)) next.delete(c);
+      else next.add(c);
+      return next;
+    });
+  const tagsOn3F = hall === PLAN_HALL_ID;
+  const tagFilter = useMemo(
+    () => (node: string) => {
+      const cat = tagCategory(node);
+      return cat === null || tagCats.has(cat);
+    },
+    [tagCats],
+  );
+  //! node → equipId, from the seed table (the engine never carries equipId).
+  const tagEquips = useMemo(() => tagEquipIds(), []);
+  //! The pin carrying the selected marker. Tag-first: every pin is
+  //! selectable; a pin with an equip binding also drives the equip
+  //! selection, an unbound one gets the minimal tag panel instead.
+  const [selectedTag, setSelectedTag] = useState<string | null>(null);
+  const selectTag = (node: string) => {
+    // Select-only on purpose: no focusEntity — the pin was clicked in the
+    // viewport, the camera is already looking at it. The tag panel resolves
+    // against westack's datacenter equips (below), so the local equip
+    // selection is cleared rather than second-guessed.
+    setSelectedTag(selectedTag === node ? null : node);
+    setSelected(null);
+  };
+
+  // Westack's FIN-imported datacenter: every tag's BIM node ends in the
+  // Revit element id that keys `bimElementId` on a westack equip, so all 68
+  // pins resolve — 32 racks + 36 vents.
+  const westackDc = useWestackDcEquips();
+  const selectedWestackEquip = selectedTag
+    ? (westackDc.byElementId.get(bimElementIdOfNode(selectedTag) ?? -1) ?? null)
+    : null;
+  const westackPoints = useWestackEquipPoints(selectedWestackEquip?.id ?? null);
 
   // 3D → UI selection. The probe on 2026-07-20 established that this scene
   // does not emit equip_click for rack entities (the rack geometry is baked
@@ -105,10 +153,32 @@ export function LiveModule() {
       if (entity) focusEntity(entity);
     }
     setSelected(next);
+    // Keep the pin marker coherent with list-driven selection: light the
+    // bound tag when there is one, clear it otherwise.
+    let node: string | null = null;
+    if (next) {
+      for (const [n, id] of tagEquips) {
+        if (id === next) {
+          node = n;
+          break;
+        }
+      }
+    }
+    setSelectedTag(node);
   };
 
   const detail = selected ? equips.find((e) => e.equipId === selected) : undefined;
   const detailStatus = detail ? equipStatus(detail, samples, now) : undefined;
+
+  //! Seed record behind the selected pin — the label the pin shows.
+  const selectedTagSeed = useMemo(() => {
+    if (!selectedTag) return null;
+    for (const seeds of Object.values(TAG_SEEDS)) {
+      const s = seeds.find((x) => x.node === selectedTag);
+      if (s) return s;
+    }
+    return null;
+  }, [selectedTag]);
 
   const planHall = halls.find((h) => h.id === PLAN_HALL_ID);
   const planLabel = planHall?.label ?? "Data hall";
@@ -153,18 +223,38 @@ export function LiveModule() {
         }}
       >
         {/* ---- hall navigator, left ---- */}
-        <Panel label="Storey" style={{ width: 92, alignSelf: "start" }}>
-          <div className="stack" style={{ gap: "var(--s-1)" }}>
-            {halls.map((h) => (
-              <Chip key={h.id} active={hall === h.id} onClick={() => selectHall(h.id)}>
-                {h.label}
+        <div className="stack" style={{ gap: "var(--s-3)", alignSelf: "start" }}>
+          <Panel label="Storey" style={{ width: 92 }}>
+            <div className="stack" style={{ gap: "var(--s-1)" }}>
+              {halls.map((h) => (
+                <Chip key={h.id} active={hall === h.id} onClick={() => selectHall(h.id)}>
+                  {h.label}
+                </Chip>
+              ))}
+              <Chip active={hall === null} onClick={() => selectHall(null)}>
+                All
               </Chip>
-            ))}
-            <Chip active={hall === null} onClick={() => selectHall(null)}>
-              All
-            </Chip>
-          </div>
-        </Panel>
+            </div>
+          </Panel>
+
+          {/* Tag category toggles — only offered where the pins can exist:
+              the 3D view with the 3F data hall storey active. */}
+          {view === "scene" && tagsOn3F && (
+            <Panel label="Tags" style={{ width: 92 }}>
+              <div className="stack" style={{ gap: "var(--s-1)" }}>
+                <Chip active={tagCats.has("rack")} onClick={() => toggleTagCat("rack")}>
+                  Racks
+                </Chip>
+                <Chip active={tagCats.has("return")} onClick={() => toggleTagCat("return")}>
+                  Return
+                </Chip>
+                <Chip active={tagCats.has("supply")} onClick={() => toggleTagCat("supply")}>
+                  Supply
+                </Chip>
+              </div>
+            </Panel>
+          )}
+        </div>
 
         {/* ---- centre column: the hall, full height, with the plant roll-up
              laid over it as a status bar in BOTH views.
@@ -178,9 +268,17 @@ export function LiveModule() {
             <>
               <div ref={sceneSlot} className="scene-slot" style={{ height: "100%" }} />
               {/* BIM tag pins, projected over the viewport each frame. Sits
-                  under the status roll-up and never eats input (the overlay
-                  root is pointer-events: none). */}
-              <TagOverlay />
+                  under the status roll-up; the overlay root never eats input
+                  (pointer-events: none), only equip-bound pins opt back in.
+                  Kept MOUNTED while hidden — engine pushes only fire on
+                  camera/tag changes, so an unmount would blank the pins until
+                  the next camera move after re-showing. */}
+              <TagOverlay
+                hidden={!tagsOn3F}
+                filterNode={tagFilter}
+                onTagClick={selectTag}
+                selectedNode={selectedTag}
+              />
             </>
           ) : (
             <div style={{ paddingTop: STATUSBAR_CLEARANCE }}>
@@ -342,6 +440,58 @@ export function LiveModule() {
                 {detail.entity
                   ? `Entity ${detail.entity}`
                   : "No scene entity bound — this unit cannot be located in the 3D view."}
+              </div>
+            </div>
+          </Panel>
+        )}
+
+        {/* ---- selected tag: westack-backed equip detail. The list-driven
+             equip panel above renders instead when a list row is selected. ---- */}
+        {selectedTag && !detail && (
+          <Panel
+            label={
+              selectedWestackEquip
+                ? `${selectedWestackEquip.dcKind} · ${selectedWestackEquip.dis}`
+                : `Tag · ${selectedTagSeed?.text ?? selectedTag}`
+            }
+            style={{ flex: "none" }}
+          >
+            <div className="stack" style={{ gap: "var(--s-2)" }}>
+              {selectedWestackEquip ? (
+                westackPoints.points === null ? (
+                  <Empty>{westackPoints.error ? "westack unreachable." : "Reading points…"}</Empty>
+                ) : westackPoints.points.length === 0 ? (
+                  <Empty>No points under this equipment.</Empty>
+                ) : (
+                  westackPoints.points.map((p, i) => (
+                    <div key={`${p.dis} ${i}`} className="row" style={{ gap: "var(--s-2)" }}>
+                      <span className="cap-2" style={{ flex: 1 }}>
+                        {p.dis}
+                      </span>
+                      <span className="num" style={{ fontSize: "var(--t-small)" }}>
+                        {p.value === null
+                          ? "—"
+                          : typeof p.value === "number"
+                            ? `${Math.round(p.value * 10) / 10}${p.unit ? ` ${p.unit}` : ""}`
+                            : p.value}
+                      </span>
+                    </div>
+                  ))
+                )
+              ) : (
+                <Empty>
+                  {westackDc.error
+                    ? "westack unreachable — no equipment data for this tag."
+                    : "No westack equipment matches this tag."}
+                </Empty>
+              )}
+              {selectedWestackEquip && westackPoints.error && westackPoints.points !== null && (
+                <div className="banner" role="alert">
+                  Last poll failed — values may be stale.
+                </div>
+              )}
+              <div className="mono" style={{ fontSize: "var(--t-tiny)", color: "var(--ink-3)" }}>
+                {tagCategory(selectedTag) ?? "tag"} · BIM node {selectedTag}
               </div>
             </div>
           </Panel>

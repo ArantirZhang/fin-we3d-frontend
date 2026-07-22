@@ -76,11 +76,14 @@ describe("westack client", () => {
     });
   });
 
-  test("saveBindingsRaw PATCHes the config entity's bindings property", async () => {
-    const calls = stub({ "PATCH /westack/api/entities/cfg": { id: "cfg" } });
+  test("saveBindingsRaw read-merges current properties and PUTs the whole bag", async () => {
+    const calls = stub({
+      "GET /westack/api/entities/cfg": { id: "cfg", properties: { bindings: "[]", keepMe: "x" } },
+      "PUT /westack/api/entities/cfg": { id: "cfg" },
+    });
     await saveBindingsRaw("cfg", "[7]");
-    const patch = calls.find((c) => c.method === "PATCH");
-    expect(patch!.url).toContain("/westack/api/entities/cfg");
-    expect(JSON.parse(patch!.body!)).toEqual({ properties: { bindings: "[7]" } });
+    const put = calls.find((c) => c.method === "PUT" && c.url.includes("/westack/api/entities/cfg"));
+    expect(put).toBeDefined();
+    expect(JSON.parse(put!.body!)).toEqual({ properties: { bindings: "[7]", keepMe: "x" } });
   });
 });

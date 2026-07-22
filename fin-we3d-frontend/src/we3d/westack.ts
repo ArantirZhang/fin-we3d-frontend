@@ -68,10 +68,17 @@ export async function loadBindingsRaw(): Promise<{ entityId: string; json: strin
 }
 
 export async function saveBindingsRaw(entityId: string, json: string): Promise<void> {
+  // westack's PUT /:id REPLACES the property bag (there is no merge-PATCH route),
+  // so read the current props, set `bindings`, and PUT the whole bag back —
+  // preserving anything else on the config entity.
+  const current = (await getJson(`/entities/${encodeURIComponent(entityId)}`)) as {
+    properties?: Record<string, unknown>;
+  };
+  const properties = { ...(current.properties ?? {}), bindings: json };
   const res = await fetch(`${BASE}/entities/${encodeURIComponent(entityId)}`, {
-    method: "PATCH",
+    method: "PUT",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ properties: { bindings: json } }),
+    body: JSON.stringify({ properties }),
   });
   if (!res.ok) throw new Error(`westack save bindings → ${res.status}`);
 }

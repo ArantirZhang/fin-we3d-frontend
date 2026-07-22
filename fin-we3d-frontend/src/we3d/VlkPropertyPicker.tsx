@@ -26,15 +26,15 @@ export function VlkPropertyPicker({ onPick }: { onPick: (entity: string, propert
   }, []);
 
   const toggle = (name: string) => {
+    const willOpen = !expanded.has(name);
     setExpanded((prev) => {
       const next = new Set(prev);
-      if (next.has(name)) next.delete(name);
-      else {
-        next.add(name);
-        setKids((c) => (c[name] ? c : { ...c, [name]: we3dEntityChildren(name) ?? [] }));
-      }
+      if (willOpen) next.add(name); else next.delete(name);
       return next;
     });
+    if (willOpen && !kids[name]) {
+      setKids((c) => (c[name] ? c : { ...c, [name]: we3dEntityChildren(name) ?? [] }));
+    }
   };
 
   const select = (name: string) => {

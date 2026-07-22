@@ -18,6 +18,14 @@ set -uo pipefail
 
 WESTACK_NODE_DIR="${WESTACK_NODE_DIR:-/Users/arantir/workspace/westack-node}"
 
+# A permanent wat_ token in .env beats minting: the dev JWT lives 15 MINUTES,
+# and because a real env var shadows bun's .env loading, launching through
+# this script used to reintroduce the expiry cliff .env was added to remove.
+if [ -f .env ] && grep -q '^WESTACK_TOKEN=' .env; then
+  echo "dev-westack: using the permanent WESTACK_TOKEN from .env (no mint)"
+  exec bun run dev
+fi
+
 if [ ! -d "$WESTACK_NODE_DIR" ]; then
   echo "dev-westack: westack-node not found at $WESTACK_NODE_DIR (set WESTACK_NODE_DIR)" >&2
   exit 1
@@ -40,4 +48,4 @@ fi
 
 echo "dev-westack: minted a westack dev token (len ${#token}); starting frontend dev server…"
 export WESTACK_TOKEN="$token"
-exec bun run dev
+bun run dev

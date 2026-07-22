@@ -15,14 +15,25 @@ const POLL_MS = 3000;
 export function useSceneBindings() {
   const [bindings, setBindings] = useState<DataBinding[]>([]);
   const [lastWrites, setLastWrites] = useState<Record<string, string | null>>({});
+  const [loadError, setLoadError] = useState<string | null>(null);
   const cfgId = useRef<string | null>(null);
   const bindingsRef = useRef<DataBinding[]>([]);
   bindingsRef.current = bindings;
 
+  // Catches its own failure so neither the mount-effect call below nor a
+  // manual call from the modal can reject — loadBindingsRaw's only I/O can
+  // throw while the westack proxy/bridge isn't up yet (documented ~60s boot
+  // race), and an unhandled rejection there used to leave `bindings` stuck
+  // at `[]` forever with no error signal or retry.
   const reload = useCallback(async () => {
-    const { entityId, json } = await loadBindingsRaw();
-    cfgId.current = entityId;
-    setBindings(parseBindings(json));
+    try {
+      const { entityId, json } = await loadBindingsRaw();
+      cfgId.current = entityId;
+      setBindings(parseBindings(json));
+      setLoadError(null);
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : String(err));
+    }
   }, []);
 
   const saveAll = useCallback(async (next: DataBinding[]) => {
@@ -55,5 +66,5 @@ export function useSceneBindings() {
     return () => { cancelled = true; clearInterval(timer); };
   }, []);
 
-  return { bindings, reload, saveAll, lastWrites };
+  return { bindings, reload, saveAll, lastWrites, loadError };
 }

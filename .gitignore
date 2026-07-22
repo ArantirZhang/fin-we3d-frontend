@@ -16,3 +16,7 @@ mideaPlant-*.zip
 
 # subagent-driven-development scratch (progress ledger, briefs, reports)
 .superpowers/
+
+# Local secrets (WESTACK_TOKEN for the dev proxy) — never commit
+.env
+.env.*

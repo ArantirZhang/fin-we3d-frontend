@@ -11,10 +11,12 @@
 // The Siemens hall's BIM data (bim/bim_inf.dtz) carries three node
 // categories, ALL of them tagged below (68 nodes total):
 // 数据设备_服务器机柜_服务器_* (32 server racks — RACK NN numbered by
-// ascending element id, matching the AirVent-Heat entities),
-// 风口_风口_回风口_* (24 return vents), 风口_风口_送风口_* (12 supply
-// vents). Colors follow category: neutral ink for racks, amber for return
-// air, green for supply air.
+// ascending element id), 风口_风口_回风口_* (24 return vents),
+// 风口_风口_送风口_* (12 supply vents). Vent labels are the FIN-haystack
+// `dis` names verbatim ("Return Vent 01" …), which number by ascending
+// element id too — the same convention as the racks, so labels here and in
+// the westack/FIN equip world always agree. Colors follow category:
+// neutral ink for racks, amber for return air, green for supply air.
 export type TagSeed = {
   node: string;
   offset?: [number, number, number];
@@ -88,42 +90,42 @@ export const TAG_SEEDS: Record<string, TagSeed[]> = {
     { node: "数据设备_服务器机柜_服务器_335805", offset: [0, 1.2, 0], text: "RACK 31", color: "#EAF4F4" },
     { node: "数据设备_服务器机柜_服务器_335806", offset: [0, 1.2, 0], text: "RACK 32", color: "#EAF4F4" },
     // -- return-air vents (ceiling) --
-    { node: "风口_风口_回风口_335829", offset: [0, 0.6, 0], text: "RETURN 335829", color: "#FFB020" },
-    { node: "风口_风口_回风口_336032", offset: [0, 0.6, 0], text: "RETURN 336032", color: "#FFB020" },
-    { node: "风口_风口_回风口_336040", offset: [0, 0.6, 0], text: "RETURN 336040", color: "#FFB020" },
-    { node: "风口_风口_回风口_336050", offset: [0, 0.6, 0], text: "RETURN 336050", color: "#FFB020" },
-    { node: "风口_风口_回风口_336131", offset: [0, 0.6, 0], text: "RETURN 336131", color: "#FFB020" },
-    { node: "风口_风口_回风口_336139", offset: [0, 0.6, 0], text: "RETURN 336139", color: "#FFB020" },
-    { node: "风口_风口_回风口_336158", offset: [0, 0.6, 0], text: "RETURN 336158", color: "#FFB020" },
-    { node: "风口_风口_回风口_336159", offset: [0, 0.6, 0], text: "RETURN 336159", color: "#FFB020" },
-    { node: "风口_风口_回风口_336160", offset: [0, 0.6, 0], text: "RETURN 336160", color: "#FFB020" },
-    { node: "风口_风口_回风口_336161", offset: [0, 0.6, 0], text: "RETURN 336161", color: "#FFB020" },
-    { node: "风口_风口_回风口_336162", offset: [0, 0.6, 0], text: "RETURN 336162", color: "#FFB020" },
-    { node: "风口_风口_回风口_336163", offset: [0, 0.6, 0], text: "RETURN 336163", color: "#FFB020" },
-    { node: "风口_风口_回风口_336493", offset: [0, 0.6, 0], text: "RETURN 336493", color: "#FFB020" },
-    { node: "风口_风口_回风口_336494", offset: [0, 0.6, 0], text: "RETURN 336494", color: "#FFB020" },
-    { node: "风口_风口_回风口_336495", offset: [0, 0.6, 0], text: "RETURN 336495", color: "#FFB020" },
-    { node: "风口_风口_回风口_336496", offset: [0, 0.6, 0], text: "RETURN 336496", color: "#FFB020" },
-    { node: "风口_风口_回风口_336497", offset: [0, 0.6, 0], text: "RETURN 336497", color: "#FFB020" },
-    { node: "风口_风口_回风口_336498", offset: [0, 0.6, 0], text: "RETURN 336498", color: "#FFB020" },
-    { node: "风口_风口_回风口_336727", offset: [0, 0.6, 0], text: "RETURN 336727", color: "#FFB020" },
-    { node: "风口_风口_回风口_336728", offset: [0, 0.6, 0], text: "RETURN 336728", color: "#FFB020" },
-    { node: "风口_风口_回风口_336729", offset: [0, 0.6, 0], text: "RETURN 336729", color: "#FFB020" },
-    { node: "风口_风口_回风口_336730", offset: [0, 0.6, 0], text: "RETURN 336730", color: "#FFB020" },
-    { node: "风口_风口_回风口_336731", offset: [0, 0.6, 0], text: "RETURN 336731", color: "#FFB020" },
-    { node: "风口_风口_回风口_336732", offset: [0, 0.6, 0], text: "RETURN 336732", color: "#FFB020" },
+    { node: "风口_风口_回风口_335829", offset: [0, 0.6, 0], text: "Return Vent 01", color: "#FFB020" },
+    { node: "风口_风口_回风口_336032", offset: [0, 0.6, 0], text: "Return Vent 02", color: "#FFB020" },
+    { node: "风口_风口_回风口_336040", offset: [0, 0.6, 0], text: "Return Vent 03", color: "#FFB020" },
+    { node: "风口_风口_回风口_336050", offset: [0, 0.6, 0], text: "Return Vent 04", color: "#FFB020" },
+    { node: "风口_风口_回风口_336131", offset: [0, 0.6, 0], text: "Return Vent 05", color: "#FFB020" },
+    { node: "风口_风口_回风口_336139", offset: [0, 0.6, 0], text: "Return Vent 06", color: "#FFB020" },
+    { node: "风口_风口_回风口_336158", offset: [0, 0.6, 0], text: "Return Vent 07", color: "#FFB020" },
+    { node: "风口_风口_回风口_336159", offset: [0, 0.6, 0], text: "Return Vent 08", color: "#FFB020" },
+    { node: "风口_风口_回风口_336160", offset: [0, 0.6, 0], text: "Return Vent 09", color: "#FFB020" },
+    { node: "风口_风口_回风口_336161", offset: [0, 0.6, 0], text: "Return Vent 10", color: "#FFB020" },
+    { node: "风口_风口_回风口_336162", offset: [0, 0.6, 0], text: "Return Vent 11", color: "#FFB020" },
+    { node: "风口_风口_回风口_336163", offset: [0, 0.6, 0], text: "Return Vent 12", color: "#FFB020" },
+    { node: "风口_风口_回风口_336493", offset: [0, 0.6, 0], text: "Return Vent 13", color: "#FFB020" },
+    { node: "风口_风口_回风口_336494", offset: [0, 0.6, 0], text: "Return Vent 14", color: "#FFB020" },
+    { node: "风口_风口_回风口_336495", offset: [0, 0.6, 0], text: "Return Vent 15", color: "#FFB020" },
+    { node: "风口_风口_回风口_336496", offset: [0, 0.6, 0], text: "Return Vent 16", color: "#FFB020" },
+    { node: "风口_风口_回风口_336497", offset: [0, 0.6, 0], text: "Return Vent 17", color: "#FFB020" },
+    { node: "风口_风口_回风口_336498", offset: [0, 0.6, 0], text: "Return Vent 18", color: "#FFB020" },
+    { node: "风口_风口_回风口_336727", offset: [0, 0.6, 0], text: "Return Vent 19", color: "#FFB020" },
+    { node: "风口_风口_回风口_336728", offset: [0, 0.6, 0], text: "Return Vent 20", color: "#FFB020" },
+    { node: "风口_风口_回风口_336729", offset: [0, 0.6, 0], text: "Return Vent 21", color: "#FFB020" },
+    { node: "风口_风口_回风口_336730", offset: [0, 0.6, 0], text: "Return Vent 22", color: "#FFB020" },
+    { node: "风口_风口_回风口_336731", offset: [0, 0.6, 0], text: "Return Vent 23", color: "#FFB020" },
+    { node: "风口_风口_回风口_336732", offset: [0, 0.6, 0], text: "Return Vent 24", color: "#FFB020" },
     // -- supply-air vents (ceiling) --
-    { node: "风口_风口_送风口_336776", offset: [0, 0.6, 0], text: "SUPPLY 336776", color: "#7CE38B" },
-    { node: "风口_风口_送风口_337046", offset: [0, 0.6, 0], text: "SUPPLY 337046", color: "#7CE38B" },
-    { node: "风口_风口_送风口_337088", offset: [0, 0.6, 0], text: "SUPPLY 337088", color: "#7CE38B" },
-    { node: "风口_风口_送风口_337089", offset: [0, 0.6, 0], text: "SUPPLY 337089", color: "#7CE38B" },
-    { node: "风口_风口_送风口_337097", offset: [0, 0.6, 0], text: "SUPPLY 337097", color: "#7CE38B" },
-    { node: "风口_风口_送风口_337098", offset: [0, 0.6, 0], text: "SUPPLY 337098", color: "#7CE38B" },
-    { node: "风口_风口_送风口_337132", offset: [0, 0.6, 0], text: "SUPPLY 337132", color: "#7CE38B" },
-    { node: "风口_风口_送风口_337133", offset: [0, 0.6, 0], text: "SUPPLY 337133", color: "#7CE38B" },
-    { node: "风口_风口_送风口_337134", offset: [0, 0.6, 0], text: "SUPPLY 337134", color: "#7CE38B" },
-    { node: "风口_风口_送风口_337135", offset: [0, 0.6, 0], text: "SUPPLY 337135", color: "#7CE38B" },
-    { node: "风口_风口_送风口_337136", offset: [0, 0.6, 0], text: "SUPPLY 337136", color: "#7CE38B" },
-    { node: "风口_风口_送风口_337137", offset: [0, 0.6, 0], text: "SUPPLY 337137", color: "#7CE38B" },
+    { node: "风口_风口_送风口_336776", offset: [0, 0.6, 0], text: "Supply Vent 01", color: "#7CE38B" },
+    { node: "风口_风口_送风口_337046", offset: [0, 0.6, 0], text: "Supply Vent 02", color: "#7CE38B" },
+    { node: "风口_风口_送风口_337088", offset: [0, 0.6, 0], text: "Supply Vent 03", color: "#7CE38B" },
+    { node: "风口_风口_送风口_337089", offset: [0, 0.6, 0], text: "Supply Vent 04", color: "#7CE38B" },
+    { node: "风口_风口_送风口_337097", offset: [0, 0.6, 0], text: "Supply Vent 05", color: "#7CE38B" },
+    { node: "风口_风口_送风口_337098", offset: [0, 0.6, 0], text: "Supply Vent 06", color: "#7CE38B" },
+    { node: "风口_风口_送风口_337132", offset: [0, 0.6, 0], text: "Supply Vent 07", color: "#7CE38B" },
+    { node: "风口_风口_送风口_337133", offset: [0, 0.6, 0], text: "Supply Vent 08", color: "#7CE38B" },
+    { node: "风口_风口_送风口_337134", offset: [0, 0.6, 0], text: "Supply Vent 09", color: "#7CE38B" },
+    { node: "风口_风口_送风口_337135", offset: [0, 0.6, 0], text: "Supply Vent 10", color: "#7CE38B" },
+    { node: "风口_风口_送风口_337136", offset: [0, 0.6, 0], text: "Supply Vent 11", color: "#7CE38B" },
+    { node: "风口_风口_送风口_337137", offset: [0, 0.6, 0], text: "Supply Vent 12", color: "#7CE38B" },
   ],
 };

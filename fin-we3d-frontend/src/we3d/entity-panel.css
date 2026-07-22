@@ -276,3 +276,65 @@
   color: rgba(234, 244, 244, 0.4);
 }
 
+/* ---- embedded tree (Scene Bindings modal) ---------------------------- */
+/* The SAME .etp tree/property treatment as the root-page panel, minus the
+ * floating aside chrome (tab, slide-in, absolute placement). The binding
+ * modal drops one of these into each pane so the source (westack) and target
+ * (vlk) trees read exactly like the Entities panel an operator already knows.
+ * A bordered, sunken well over the opaque modal surface rather than the
+ * translucent glass the aside uses over the live scene. */
+.etp-well {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;                 /* fill the column in the modal's three-pane grid */
+  border: 1px solid var(--line-1, rgba(234, 244, 244, 0.14));
+  border-radius: 6px;
+  background: var(--bg-data-sunken, rgba(4, 20, 22, 0.72));
+  overflow: hidden;
+}
+
+.etp-well .etp-scroll {
+  flex: 1;
+}
+
+/* The bindings ledger (centre pane) is a well too, but scrolls its own rows
+ * directly rather than through an inner .etp-scroll. */
+.bind-list {
+  overflow-y: auto;
+}
+
+.etp-well .etp-props {
+  max-height: 42%;
+}
+
+/* A value/property row that can be picked as a binding endpoint. Keeps the
+ * read-only .etp-prop / .etp-row look, adds a full-width click target and a
+ * teal pick affordance so the operator can see what will be bound. */
+.etp-prop-pick {
+  width: 100%;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+}
+
+.etp-prop-pick:hover .etp-prop-name,
+.etp-prop-pick.is-picked .etp-prop-name {
+  color: var(--petrol);
+}
+
+.etp-prop-pick:hover .etp-prop-value {
+  color: var(--ink);
+}
+
+.etp-prop-pick.is-picked {
+  background: rgba(0, 160, 160, 0.12);
+  box-shadow: inset 2px 0 0 var(--petrol);
+}
+
+.etp-prop-pick:focus-visible {
+  outline: 2px solid var(--petrol);
+  outline-offset: -2px;
+}
+

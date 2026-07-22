@@ -165,14 +165,21 @@ export function Meter({ value, status }: { value: number; status?: "warn" | "ala
 
 //! A centered overlay dialog. Click on the scrim (or the close button) fires
 //! `onClose`; clicks inside the panel are stopped from bubbling to the scrim.
+//! `height` fixes the panel height (e.g. "80vh") so its frame is stable
+//! regardless of content — the body scrolls internally; omit it to size to
+//! content (capped at 88vh).
 export function Modal({
   title,
   onClose,
   children,
+  height,
+  width,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
+  height?: string;
+  width?: string;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -228,12 +235,13 @@ export function Modal({
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         style={{
-          width: "min(920px, 92vw)",
+          width: width ?? "min(920px, 92vw)",
+          height,
           maxHeight: "88vh",
           overflow: "hidden",
           display: "flex",
           flexDirection: "column",
-          background: "var(--bg-1, #14171c)",
+          background: "var(--bg-data-raised, #14171c)",
           border: "1px solid var(--line-1)",
           borderRadius: 8,
         }}
@@ -249,7 +257,7 @@ export function Modal({
           <span className="cap" style={{ letterSpacing: "0.14em" }}>{title}</span>
           <button type="button" className="btn-ghost" onClick={onClose} aria-label="Close">✕</button>
         </header>
-        <div style={{ padding: "var(--s-3)", overflow: "auto" }}>{children}</div>
+        <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", padding: "var(--s-3)", overflow: "auto" }}>{children}</div>
       </div>
     </div>
   );

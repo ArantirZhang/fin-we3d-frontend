@@ -15,13 +15,31 @@ import {
 // globally unique in the engine, so the name doubles as the cache key.
 // Row interactions: chevron = expand/collapse, body = select (shows the
 // property view below the tree), dot = enable/disable the entity.
-export function EntityTreePanel({ live }: { live: boolean }) {
+//
+// Two shapes from one component:
+//   - PANEL (default) — the floating aside on the root/editor pages.
+//   - EMBEDDED (`embedded`) — the same tree + property view dropped into a
+//     bordered well, used as the TARGET pane of the Scene Bindings modal. When
+//     `onPickProperty` is set, property rows become pick actions (bind to this)
+//     instead of read-only readouts. Everything else — expand, select,
+//     enable/disable, child counts — is identical, which is the whole point:
+//     the modal drives the exact tree the operator already knows.
+export function EntityTreePanel({
+  live,
+  embedded = false,
+  onPickProperty,
+}: {
+  live: boolean;
+  embedded?: boolean;
+  onPickProperty?: (entity: string, property: string) => void;
+}) {
   const [open, setOpen] = useState(true);
   const [roots, setRoots] = useState<EntityRow[] | null>(null);
   const [kids, setKids] = useState<Record<string, EntityRow[]>>({});
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [selected, setSelected] = useState<string | null>(null);
   const [props, setProps] = useState<EntityProperty[] | null>(null);
+  const [picked, setPicked] = useState<{ entity: string; property: string } | null>(null);
 
   useEffect(() => {
     if (!live || roots) return;
@@ -71,6 +89,14 @@ export function EntityTreePanel({ live }: { live: boolean }) {
       return next;
     });
   }, []);
+
+  const pickProperty = useCallback(
+    (entity: string, property: string) => {
+      setPicked({ entity, property });
+      onPickProperty?.(entity, property);
+    },
+    [onPickProperty],
+  );
 
   const toggleEnabled = useCallback((row: EntityRow) => {
     const enabled = !row.enabled;
@@ -136,6 +162,65 @@ export function EntityTreePanel({ live }: { live: boolean }) {
       );
     });
 
+  const treeScroll = (
+    <div className="etp-scroll">
+      {roots ? renderRows(roots, 0) : <div className="etp-empty">Waiting for scene…</div>}
+    </div>
+  );
+
+  const propsView = selected && (
+    <div className="etp-props">
+      <header className="etp-head">
+        <span className="etp-title">{selected}{onPickProperty ? " · property" : ""}</span>
+        <button
+          type="button"
+          className="etp-refresh"
+          onClick={() => select(selected)}
+          title="Close"
+        >
+          ✕
+        </button>
+      </header>
+      <div className="etp-props-scroll">
+        {props?.length ? (
+          props.map((p, i) =>
+            onPickProperty ? (
+              <button
+                key={`${p.name}#${i}`}
+                type="button"
+                className={
+                  "etp-prop etp-prop-pick" +
+                  (picked?.entity === selected && picked?.property === p.name ? " is-picked" : "")
+                }
+                onClick={() => pickProperty(selected, p.name)}
+              >
+                <span className="etp-prop-name">{p.name}</span>
+                <span className="etp-prop-value" title={p.value}>{p.value}</span>
+              </button>
+            ) : (
+              <div key={`${p.name}#${i}`} className="etp-prop">
+                <span className="etp-prop-name">{p.name}</span>
+                <span className="etp-prop-value" title={p.value}>{p.value}</span>
+              </div>
+            ),
+          )
+        ) : (
+          <div className="etp-empty">No properties</div>
+        )}
+      </div>
+    </div>
+  );
+
+  // Embedded: no floating aside, no tab — a bordered well the modal drops in.
+  if (embedded) {
+    return (
+      <div className="etp-well">
+        {treeScroll}
+        {propsView}
+      </div>
+    );
+  }
+
   return (
     <aside className={"etp" + (open ? " is-open" : "") + (live ? " is-live" : "")}>
       <button
@@ -153,38 +238,8 @@ export function EntityTreePanel({ live }: { live: boolean }) {
             ⟳
           </button>
         </header>
-        <div className="etp-scroll">
-          {roots ? renderRows(roots, 0) : <div className="etp-empty">Waiting for scene…</div>}
-        </div>
-        {selected && (
-          <div className="etp-props">
-            <header className="etp-head">
-              <span className="etp-title">{selected}</span>
-              <button
-                type="button"
-                className="etp-refresh"
-                onClick={() => select(selected)}
-                title="Close"
-              >
-                ✕
-              </button>
-            </header>
-            <div className="etp-props-scroll">
-              {props?.length ? (
-                props.map((p, i) => (
-                  <div key={`${p.name}#${i}`} className="etp-prop">
-                    <span className="etp-prop-name">{p.name}</span>
-                    <span className="etp-prop-value" title={p.value}>
-                      {p.value}
-                    </span>
-                  </div>
-                ))
-              ) : (
-                <div className="etp-empty">No properties</div>
-              )}
-            </div>
-          </div>
-        )}
+        {treeScroll}
+        {propsView}
       </div>
     </aside>
   );

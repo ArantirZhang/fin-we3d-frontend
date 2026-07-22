@@ -8,15 +8,15 @@ mock.module("./westack", () => ({
   wsChildren: async () => [],
   wsValue: async () => 36.7,
 }));
-mock.module("./VlkPropertyPicker", () => ({
-  // A stub picker with a single button that reports a fixed entity+property.
-  VlkPropertyPicker: ({ onPick }: { onPick: (e: string, p: string) => void }) => (
-    <button type="button" onClick={() => onPick("AirVent-1", "temperature")}>pick-target</button>
+mock.module("./EntityTreePanel", () => ({
+  // A stub target pane: one button that reports a fixed entity+property, standing
+  // in for the embedded EntityTreePanel's onPickProperty callback.
+  EntityTreePanel: ({ onPickProperty }: { onPickProperty?: (e: string, p: string) => void }) => (
+    <button type="button" onClick={() => onPickProperty?.("AirVent-1", "temperature")}>pick-target</button>
   ),
 }));
 
 const { BindingModal } = await import("./BindingModal");
-const { Modal } = await import("../ui/prim"); // ensure it resolves
 
 describe("BindingModal", () => {
   test("authors a binding from a westack source + a vlk target and saves it", async () => {

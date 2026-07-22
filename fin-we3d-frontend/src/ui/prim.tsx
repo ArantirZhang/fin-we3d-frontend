@@ -185,7 +185,12 @@ export function Modal({
 
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
-    panelRef.current?.focus();
+    // Respect a child that claimed focus during mount (an input's autoFocus
+    // commits before this effect runs) — stealing it back to the panel left
+    // dialogs keyboard-dead until an extra click.
+    if (!panelRef.current?.contains(document.activeElement)) {
+      panelRef.current?.focus();
+    }
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -228,6 +233,12 @@ export function Modal({
         display: "grid",
         placeItems: "center",
         zIndex: 1000,
+        // Explicit, not inherited: inside a spatial module the whole
+        // scaffolding is pointer-events:none (system.css) and only listed
+        // chrome opts back in — without this the backdrop and panel are
+        // click-through, so "modal" clicks orbit the camera and hand focus
+        // (and with it the keyboard) to the scene canvas.
+        pointerEvents: "auto",
       }}
     >
       <div

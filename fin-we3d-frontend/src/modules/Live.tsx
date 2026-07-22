@@ -23,6 +23,7 @@ import { hallCommands, runSceneCommands } from "../scene/commands";
 import { TagOverlay } from "../scene/TagOverlay";
 import { bimElementIdOfNode, type WestackPoint } from "../dc/westack-dc";
 import { useWestackDcEquips, useWestackEquipPoints } from "../dc/useWestackDc";
+import { AirflowPanel } from "./AirflowPanel";
 import { PointWriteModal } from "./PointWriteModal";
 import { TAG_SEEDS, tagCategory, tagEquipIds, type TagCategory } from "../scene/tagSeeds";
 import { focusEntity, useSceneSelection } from "../scene/useSceneSelection";
@@ -269,6 +270,10 @@ export function LiveModule() {
               </Chip>
             </div>
           </Panel>
+
+          {/* CFD display controls — 3D view only; the volume lives in the
+              scene regardless of storey, so no 3F gate. */}
+          {view === "scene" && <AirflowPanel />}
 
           {/* Tag category toggles — only offered where the pins can exist:
               the 3D view with the 3F data hall storey active. */}

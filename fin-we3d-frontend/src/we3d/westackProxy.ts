@@ -35,7 +35,20 @@ export async function proxyWestack(
   const method = req.method.toUpperCase();
   const body = method === "GET" || method === "HEAD" ? undefined : await req.arrayBuffer();
 
-  const upstream = await fetchImpl(target, { method, headers, body });
+  let upstream: Response;
+  try {
+    upstream = await fetchImpl(target, {
+      method,
+      headers,
+      body,
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch (err) {
+    if (err instanceof Error && err.name === "TimeoutError") {
+      return new Response("westack proxy: upstream timed out", { status: 504 });
+    }
+    return new Response("westack proxy: upstream unreachable", { status: 502 });
+  }
   // Re-wrap so we control which headers reach the browser (drop hop-by-hop/CORS).
   const outHeaders = new Headers();
   const uct = upstream.headers.get("content-type");

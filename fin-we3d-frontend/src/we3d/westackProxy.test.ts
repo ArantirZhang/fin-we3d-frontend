@@ -60,4 +60,62 @@ describe("proxyWestack", () => {
     expect(seenMethod).toBe("PATCH");
     expect(JSON.parse(seenBody)).toEqual({ properties: { bindings: "[]" } });
   });
+
+  test("502s instead of throwing when the upstream is unreachable", async () => {
+    const stub = async () => {
+      throw new Error("connect ECONNREFUSED");
+    };
+    const res = await proxyWestack(
+      new Request("http://app/westack/api/entities"),
+      ENV,
+      stub,
+    );
+    expect(res?.status).toBe(502);
+    expect(await res?.text()).toBe("westack proxy: upstream unreachable");
+  });
+
+  test("504s when the upstream fetch aborts with a TimeoutError", async () => {
+    const stub = async () => {
+      const err = new Error("The operation timed out.");
+      err.name = "TimeoutError";
+      throw err;
+    };
+    const res = await proxyWestack(
+      new Request("http://app/westack/api/entities"),
+      ENV,
+      stub,
+    );
+    expect(res?.status).toBe(504);
+    expect(await res?.text()).toBe("westack proxy: upstream timed out");
+  });
+
+  test("passes through a non-2xx upstream status and body unchanged", async () => {
+    const stub = async () =>
+      new Response("not found", { status: 404 });
+    const res = await proxyWestack(
+      new Request("http://app/westack/api/entities/missing"),
+      ENV,
+      stub,
+    );
+    expect(res?.status).toBe(404);
+    expect(await res?.text()).toBe("not found");
+  });
+
+  test("drops hop-by-hop headers like set-cookie while keeping content-type", async () => {
+    const stub = async () =>
+      new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: {
+          "content-type": "application/json",
+          "set-cookie": "session=abc; HttpOnly",
+        },
+      });
+    const res = await proxyWestack(
+      new Request("http://app/westack/api/entities"),
+      ENV,
+      stub,
+    );
+    expect(res?.headers.get("content-type")).toBe("application/json");
+    expect(res?.headers.get("set-cookie")).toBeNull();
+  });
 });

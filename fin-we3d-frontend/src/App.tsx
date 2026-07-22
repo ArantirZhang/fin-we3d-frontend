@@ -3,11 +3,25 @@ import { useEffect, useState } from "react";
 import { EntityTreePanel } from "./we3d/EntityTreePanel";
 import { FloorPanel } from "./FloorPanel";
 import { BootVeil } from "./ui/BootVeil";
+import { appBase } from "./we3d/appBase";
 import { WE3D_FRAME_ID } from "./we3d/capi";
 
 const SCENE_URL = "/niLang/We3D_ra.html?vlk.airflow.gpu=1&OpenFile=/Siemens_138.vpk";
 
 export function App() {
+  // Under a westack mount (/apps/<slug>/) this page CANNOT work: the engine
+  // runs in an iframe on a root-absolute URL no rewrite can reach — the
+  // documented prefix-safety limit (see we3d/appBase.ts). The mounted product
+  // is the BMS shell, so bounce there instead of rendering a dead stage.
+  // Standalone is untouched: appBase() is "" at the app's own origin. Sits
+  // above every hook so the render path is unconditionally hook-free when it
+  // fires (it navigates away immediately).
+  const base = appBase();
+  if (base !== "") {
+    window.location.replace(`${base}/bms`);
+    return null;
+  }
+
   const [live, setLive] = useState(false);
   const [slow, setSlow] = useState(false);
 

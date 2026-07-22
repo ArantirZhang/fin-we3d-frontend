@@ -125,6 +125,26 @@ export function onWe3dNotify(fn: Listener): () => void {
   return () => notifyListeners.delete(fn);
 }
 
+//! Frame-synced camera stream. The engine pushes one snapshot per rendered
+//! frame IN WHICH THE CAMERA CHANGED (dirty-checked engine-side), dispatched
+//! synchronously from its render path — so a listener that repositions DOM
+//! from it paints in the same frame as the render that used this camera.
+//! Overlays should prefer this over polling `CameraViewProj()` from their own
+//! rAF loop, which always trails the render by a frame or more.
+const cameraListeners = new Set<(cam: CameraSnapshot) => void>();
+let latestCamera: CameraSnapshot | null = null;
+
+//! Last pushed snapshot (null before the first camera frame, or on an SDK
+//! that predates the push — fall back to polling `CameraViewProj()` then).
+export function latestCameraSnapshot(): CameraSnapshot | null {
+  return latestCamera;
+}
+
+export function onWe3dCameraFrame(fn: (cam: CameraSnapshot) => void): () => void {
+  cameraListeners.add(fn);
+  return () => cameraListeners.delete(fn);
+}
+
 //! Fires once, after the engine's first rendered frame. Subscribing after
 //! that point invokes immediately, so a late-mounting consumer cannot miss it.
 export function onWe3dReady(fn: () => void): () => void {
@@ -262,6 +282,25 @@ export function bootPlayer(canvas: HTMLCanvasElement, params: PlayerParams): Pro
           ready = true;
           for (const fn of readyListeners) fn();
           readyListeners.clear();
+        },
+        VlkPlayerCameraFrame: (_aModule: NiModule, payload: string) => {
+          // Hot path (one call per camera-changed frame): parse, store, fan
+          // out. A listener throwing must not take down the engine's render
+          // loop, which is the caller here.
+          let cam: CameraSnapshot;
+          try {
+            cam = JSON.parse(payload) as CameraSnapshot;
+          } catch {
+            return;
+          }
+          latestCamera = cam;
+          for (const fn of cameraListeners) {
+            try {
+              fn(cam);
+            } catch (err) {
+              console.error("[we3d] camera-frame listener threw:", err);
+            }
+          }
         },
         NotifyHostWindow: (_aModule: NiModule, payload: string) => {
           // The engine hands this over as a JSON string. A malformed payload

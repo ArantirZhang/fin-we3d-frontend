@@ -10,6 +10,7 @@ import {
   fetchWestackEquipPoints,
   mapDcEquips,
   mapEquipPoints,
+  writeWestackPointValue,
 } from "./westack-dc";
 
 const rack = (over: Record<string, unknown> = {}) => ({
@@ -59,16 +60,40 @@ describe("mapDcEquips", () => {
 });
 
 describe("mapEquipPoints", () => {
-  test("keeps point-marked children with value and unit", () => {
+  test("keeps point-marked children with value, unit and writability", () => {
     const out = mapEquipPoints([
-      { id: "p1", markers: ["point", "cpu"], properties: { dis: "CPU Load", value: 45.8, unit: "%" } },
+      {
+        id: "p1",
+        markers: ["point", "cpu"],
+        properties: { dis: "CPU Load", value: 45.8, unit: "%", writable: true },
+      },
       { id: "n1", markers: ["equip"], properties: { dis: "not a point" } },
       { id: "p2", markers: ["point"], properties: { dis: "Power" } },
     ]);
     expect(out).toEqual([
-      { dis: "CPU Load", value: 45.8, unit: "%" },
-      { dis: "Power", value: null, unit: null },
+      { id: "p1", dis: "CPU Load", value: 45.8, unit: "%", writable: true },
+      { id: "p2", dis: "Power", value: null, unit: null, writable: false },
     ]);
+  });
+});
+
+describe("writeWestackPointValue", () => {
+  test("PUTs {value} to the point's value endpoint through the proxy", async () => {
+    const calls: Array<{ url: string; init?: RequestInit }> = [];
+    const stub = (url: string, init?: RequestInit) => {
+      calls.push({ url, init });
+      return Promise.resolve(new Response("{}", { status: 200 }));
+    };
+    await writeWestackPointValue("p1", 42.5, stub);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.url).toBe("/westack/api/entities/p1/value");
+    expect(calls[0]!.init?.method).toBe("PUT");
+    expect(calls[0]!.init?.body).toBe(JSON.stringify({ value: 42.5 }));
+  });
+
+  test("non-OK write rejects so the editor can surface it", async () => {
+    const stub = () => Promise.resolve(new Response("no", { status: 403 }));
+    expect(writeWestackPointValue("p1", 1, stub)).rejects.toThrow("westack write 403");
   });
 });
 

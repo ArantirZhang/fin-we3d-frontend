@@ -11,7 +11,7 @@
 // Floorplan module, folded in here so there is one answer to "show me the
 // hall"). Both drive the same selection, the same exception list, and the
 // same status roll-up — the toggle changes the drawing, not the screen.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { KIND_META, formatReading } from "../dc/contract";
 import { equipStatus } from "../dc/equip-status";
@@ -21,8 +21,9 @@ import { usePlant } from "../dc/plant";
 import type { Status } from "../dc/status";
 import { hallCommands, runSceneCommands } from "../scene/commands";
 import { TagOverlay } from "../scene/TagOverlay";
-import { bimElementIdOfNode } from "../dc/westack-dc";
+import { bimElementIdOfNode, type WestackPoint } from "../dc/westack-dc";
 import { useWestackDcEquips, useWestackEquipPoints } from "../dc/useWestackDc";
+import { PointWriteModal } from "./PointWriteModal";
 import { TAG_SEEDS, tagCategory, tagEquipIds, type TagCategory } from "../scene/tagSeeds";
 import { focusEntity, useSceneSelection } from "../scene/useSceneSelection";
 import { useSceneSlot } from "../shell/sceneSlot";
@@ -33,6 +34,12 @@ import { useSceneBindings } from "../we3d/useSceneBindings";
 import { BindingModal } from "../we3d/BindingModal";
 
 const STATUS_ORDER: Status[] = ["alarm", "warn", "stale", "unknown", "ok"];
+
+function formatPointValue(value: number | string | null, unit: string | null): string {
+  if (value === null) return "—";
+  if (typeof value === "number") return `${Math.round(value * 10) / 10}${unit ? ` ${unit}` : ""}`;
+  return value;
+}
 
 // The roll-up is absolutely positioned over the top of the centre column. Over
 // the 3D scene that is the whole point — the render keeps its full height. In
@@ -101,6 +108,32 @@ export function LiveModule() {
     ? (westackDc.byElementId.get(bimElementIdOfNode(selectedTag) ?? -1) ?? null)
     : null;
   const westackPoints = useWestackEquipPoints(selectedWestackEquip?.id ?? null);
+
+  //! Point being edited in the write modal.
+  const [writeTarget, setWriteTarget] = useState<WestackPoint | null>(null);
+  //! Written values held over the stale poll, per point: shown instead of
+  //! the polled reading while that reading still equals what it was when the
+  //! write happened; pruned as soon as the poll moves.
+  const [heldWrites, setHeldWrites] = useState<
+    Map<string, { written: number; baseline: number | string | null }>
+  >(() => new Map());
+  useEffect(() => {
+    const points = westackPoints.points;
+    if (!points) return;
+    setHeldWrites((prev) => {
+      if (prev.size === 0) return prev;
+      let changed = false;
+      const next = new Map(prev);
+      for (const p of points) {
+        const h = next.get(p.id);
+        if (h && p.value !== h.baseline) {
+          next.delete(p.id);
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [westackPoints.points]);
 
   // 3D → UI selection. The probe on 2026-07-20 established that this scene
   // does not emit equip_click for rack entities (the rack geometry is baked
@@ -463,20 +496,43 @@ export function LiveModule() {
                 ) : westackPoints.points.length === 0 ? (
                   <Empty>No points under this equipment.</Empty>
                 ) : (
-                  westackPoints.points.map((p, i) => (
-                    <div key={`${p.dis} ${i}`} className="row" style={{ gap: "var(--s-2)" }}>
-                      <span className="cap-2" style={{ flex: 1 }}>
-                        {p.dis}
-                      </span>
-                      <span className="num" style={{ fontSize: "var(--t-small)" }}>
-                        {p.value === null
-                          ? "—"
-                          : typeof p.value === "number"
-                            ? `${Math.round(p.value * 10) / 10}${p.unit ? ` ${p.unit}` : ""}`
-                            : p.value}
-                      </span>
-                    </div>
-                  ))
+                  westackPoints.points.map((p) => {
+                    const held = heldWrites.get(p.id);
+                    const shown = held && p.value === held.baseline ? held.written : p.value;
+                    const writable =
+                      p.writable && (p.value === null || typeof p.value === "number");
+                    return (
+                      <div key={p.id} className="row" style={{ gap: "var(--s-2)" }}>
+                        <span className="cap-2" style={{ flex: 1 }}>
+                          {p.dis}
+                        </span>
+                        {writable ? (
+                          <button
+                            type="button"
+                            className="num"
+                            title="Writable — click to set (relayed to FIN)"
+                            onClick={() => setWriteTarget(p)}
+                            style={{
+                              border: 0,
+                              background: "none",
+                              color: "inherit",
+                              font: "inherit",
+                              fontSize: "var(--t-small)",
+                              padding: 0,
+                              cursor: "pointer",
+                              borderBottom: "1px dotted var(--ink-3)",
+                            }}
+                          >
+                            {formatPointValue(shown, p.unit)}
+                          </button>
+                        ) : (
+                          <span className="num" style={{ fontSize: "var(--t-small)" }}>
+                            {formatPointValue(shown, p.unit)}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })
                 )
               ) : (
                 <Empty>
@@ -518,6 +574,19 @@ export function LiveModule() {
           lastWrites={lastWrites}
           onClose={() => setBindingsOpen(false)}
           onSave={saveAll}
+        />
+      )}
+
+      {writeTarget && selectedWestackEquip && (
+        <PointWriteModal
+          point={writeTarget}
+          equipLabel={`${selectedWestackEquip.dcKind} · ${selectedWestackEquip.dis}`}
+          onClose={() => setWriteTarget(null)}
+          onWritten={(pointId, value) =>
+            setHeldWrites((prev) =>
+              new Map(prev).set(pointId, { written: value, baseline: writeTarget.value }),
+            )
+          }
         />
       )}
     </Module>

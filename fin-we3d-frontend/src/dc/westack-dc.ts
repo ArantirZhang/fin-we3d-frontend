@@ -23,9 +23,13 @@ export type WestackDcEquip = {
 };
 
 export type WestackPoint = {
+  id: string;
   dis: string;
   value: number | string | null;
   unit: string | null;
+  //! True when the FIN import marked the point writable — the link relays a
+  //! westack value write to FIN's pointWrite (level 16).
+  writable: boolean;
 };
 
 type WestackEntity = {
@@ -34,7 +38,7 @@ type WestackEntity = {
   properties?: Record<string, unknown>;
 };
 
-type FetchFn = (input: string) => Promise<Response>;
+type FetchFn = (input: string, init?: RequestInit) => Promise<Response>;
 
 //! Trailing `_<digits>` of a BIM node name → element id, or null. This is
 //! the join key between a tag pin and its westack equip.
@@ -72,15 +76,34 @@ export function mapEquipPoints(items: unknown): WestackPoint[] {
   for (const raw of items as WestackEntity[]) {
     const markers = Array.isArray(raw?.markers) ? raw.markers : [];
     if (!markers.includes("point")) continue;
+    if (typeof raw.id !== "string") continue;
     const p = raw?.properties ?? {};
     const value = p["value"];
     out.push({
+      id: raw.id,
       dis: typeof p["dis"] === "string" ? p["dis"] : "point",
       value: typeof value === "number" || typeof value === "string" ? value : null,
       unit: typeof p["unit"] === "string" ? p["unit"] : null,
+      writable: p["writable"] === true,
     });
   }
   return out;
+}
+
+//! Set a point's value — westack updates the entity immediately (the next
+//! poll reads it back) and, for fin-haystack-linked writable points, relays
+//! the write to FIN as a level-16 pointWrite.
+export async function writeWestackPointValue(
+  pointId: string,
+  value: number | string | boolean,
+  fetchImpl: FetchFn = fetch,
+): Promise<void> {
+  const res = await fetchImpl(`/westack/api/entities/${encodeURIComponent(pointId)}/value`, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ value }),
+  });
+  if (!res.ok) throw new Error(`westack write ${res.status}`);
 }
 
 async function getItems(url: string, fetchImpl: FetchFn): Promise<unknown> {

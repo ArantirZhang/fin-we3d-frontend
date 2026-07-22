@@ -1,0 +1,77 @@
+// Browser client for westack, over the same-origin `/westack/*` proxy
+// (see westackProxy.ts). Kept dependency-free and framework-free so the binding
+// engine and the modal can both use it and it stays unit-testable with a stubbed
+// `fetch`.
+
+const BASE = "/westack/api";
+
+export type WsRow = { id: string; name: string; markers: string[]; hasValue: boolean };
+
+type RawEntity = { id: string; name: string; markers?: string[]; properties?: Record<string, unknown> };
+
+async function getJson(path: string): Promise<any> {
+  const res = await fetch(`${BASE}${path}`);
+  if (!res.ok) throw new Error(`westack ${path} → ${res.status}`);
+  return res.json();
+}
+
+function toRow(e: RawEntity): WsRow {
+  const props = e.properties ?? {};
+  const dis = typeof props.dis === "string" ? props.dis : undefined;
+  return {
+    id: e.id,
+    name: dis || e.name,
+    markers: e.markers ?? [],
+    hasValue: props.value !== undefined,
+  };
+}
+
+export async function wsRoots(): Promise<WsRow[]> {
+  const { items } = (await getJson(`/entities?marker=systemRoot&limit=10`)) as { items: RawEntity[] };
+  const entitiesRoot = items.find((e) => e.name === "entities");
+  if (!entitiesRoot) return [];
+  return wsChildren(entitiesRoot.id);
+}
+
+export async function wsChildren(id: string): Promise<WsRow[]> {
+  const { items } = (await getJson(`/entities/${encodeURIComponent(id)}/children`)) as { items: RawEntity[] };
+  return items.map(toRow);
+}
+
+export async function wsValue(id: string): Promise<number | string | boolean | null> {
+  const r = (await getJson(`/entities/${encodeURIComponent(id)}/value`)) as { value: unknown };
+  const v = r.value;
+  if (v == null || typeof v === "number" || typeof v === "string" || typeof v === "boolean") {
+    return v ?? null;
+  }
+  return null;
+}
+
+const CONFIG_NAME = "we3d-scene-bindings";
+const CONFIG_MARKER = "we3dBindings";
+
+export async function loadBindingsRaw(): Promise<{ entityId: string; json: string }> {
+  const { items } = (await getJson(`/entities?marker=${CONFIG_MARKER}&limit=1`)) as { items: RawEntity[] };
+  const existing = items[0];
+  if (existing) {
+    const json = typeof existing.properties?.bindings === "string" ? (existing.properties.bindings as string) : "[]";
+    return { entityId: existing.id, json };
+  }
+  const res = await fetch(`${BASE}/entities`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name: CONFIG_NAME, markers: [CONFIG_MARKER], properties: { bindings: "[]" } }),
+  });
+  if (!res.ok) throw new Error(`westack create config entity → ${res.status}`);
+  const created = (await res.json()) as RawEntity;
+  return { entityId: created.id, json: "[]" };
+}
+
+export async function saveBindingsRaw(entityId: string, json: string): Promise<void> {
+  const res = await fetch(`${BASE}/entities/${encodeURIComponent(entityId)}`, {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ properties: { bindings: json } }),
+  });
+  if (!res.ok) throw new Error(`westack save bindings → ${res.status}`);
+}

@@ -1,40 +1,32 @@
 // HTML tag pins over the 3D viewport, anchored to BIM-node world positions.
 //
-// Data flow (all engine-authoritative, nothing scene-specific hardcoded):
-//   - `we3dEntityNamesByClass("BimPrimitive")` finds the tag-bearing entities
-//     once the bridge is up.
-//   - Each primitive's `tags_json` property (refreshed engine-side on tag,
-//     transform, and node-filter changes) supplies the tag list, each record
-//     carrying its computed world `center`; records without one (node missing
-//     from the BIM data) and records the primitive's node filter excludes
-//     (`filtered`) never render.
-//   - A tag hides while its primitive — or any ancestor — is disabled
-//     (`we3dEntityAbsoluteEnabled`), so floor toggles and entity-tree edits
-//     take the pins with them.
-//
-// Positioning is FRAME-SYNCED, not polled: the engine pushes a camera
-// snapshot per rendered frame in which the camera changed
-// (`onWe3dCameraFrame`, dispatched synchronously from its render path), and
-// the handler writes pin transforms straight onto the DOM nodes — so pins and
-// canvas commit in the same compositor frame, with zero trailing. A low-rate
-// rAF poll runs only until the first push arrives (SDKs that predate the
-// stream). Tag LISTS poll on an interval (they change rarely) and re-place
-// from the latest snapshot immediately when they do.
+// The ENGINE does all the positioning: BimPrimitive projects its tags' world
+// anchors in C++ while each frame renders and pushes the final 2D screen
+// coordinates (render-target px + viewport) whenever the camera, its own
+// transform, the tag list, or the node filter changed — see
+// `_PushTagScreenPositions` in niDataLink's Bim_PrimitiveEntity.cpp. This
+// component only:
+//   - keeps the tag LIST (labels/colors) from each primitive's `tags_json`,
+//     re-read on a 1s self-heal tick that also seeds empty primitives from
+//     tagSeeds.ts (engine tags are session-transient);
+//   - applies pushed coordinates to the pin DOM nodes, scaled from
+//     render-target px to the overlay's CSS box (tracked by ResizeObserver);
+//   - hides pins whose node got no entry in the latest push (filtered,
+//     invisible, behind the camera, unresolvable) and pins of primitives
+//     that are disabled (pushes stop when an entity is disabled, so the
+//     self-heal tick clears their stale positions — worst case ~1s).
+// There is no page-side projection and no per-frame page work at all.
 import { useEffect, useRef, useState } from "react";
 import {
   we3dBridgeReady,
-  we3dCameraViewProj,
   we3dEntityAbsoluteEnabled,
   we3dEntityGetProperty,
   we3dEntityNamesByClass,
 } from "../we3d/capi";
-import { latestCameraSnapshot, onWe3dCameraFrame, type CameraSnapshot } from "../we3d/player";
-import { we3dCapi } from "../we3d/player";
-import { projectPoint } from "../we3d/projection";
+import { onWe3dTagPositions, we3dCapi, type TagScreenPush } from "../we3d/player";
 import { TAG_SEEDS } from "./tagSeeds";
 
-//! One record out of a BimPrimitive's `tags_json`. `center` is the tag's
-//! world anchor; absent when the node is unknown to the loaded BIM data.
+//! One record out of a BimPrimitive's `tags_json`.
 type BimTag = {
   node: string;
   text?: string;
@@ -46,11 +38,8 @@ type BimTag = {
 
 type TagRow = { entity: string; tag: BimTag; key: string };
 
-//! Self-heal cadence for tag DATA only (tags_json re-read + seeding — a
-//! stored-string read per primitive, no tree walk). Positions are
-//! frame-synced via the camera push, enabled-state is checked per frame in
-//! place(), and primitive discovery runs once at ready — none of those wait
-//! on this timer.
+//! Self-heal cadence: tags_json re-read + seeding + disabled-primitive
+//! cleanup. Pin positions never wait on this — they arrive by engine push.
 const DATA_POLL_MS = 1000;
 
 function readTags(entity: string): BimTag[] {
@@ -70,37 +59,31 @@ export function TagOverlay() {
   const [rows, setRows] = useState<TagRow[]>([]);
   const rowsRef = useRef(rows);
   rowsRef.current = rows;
-  //! Overlay CSS box, kept current by ResizeObserver — reading
-  //! getBoundingClientRect on the hot path forces layout every frame.
+  //! Overlay CSS box (== canvas box), kept current by ResizeObserver.
   const sizeRef = useRef({ w: 0, h: 0 });
-  //! BimPrimitive names, discovered ONCE at ready (the list is fixed for a
-  //! loaded level; the slow loop only retries while it is still empty).
+  //! Latest engine push per primitive.
+  const posRef = useRef(new Map<string, TagScreenPush>());
+  //! BimPrimitive names, discovered once at ready (retried while empty).
   const primsRef = useRef<string[]>([]);
 
-  // Place every pin from one camera snapshot. Hot path: no allocation beyond
-  // the projection result and the per-entity enabled map, DOM writes only
-  // when something actually moves. Enabled-state is resolved HERE, per frame
-  // (a cheap parent-chain walk in C), so engine-driven floor toggles hide
-  // pins within a frame — no data poll involved.
-  const place = (cam: CameraSnapshot | null) => {
-    const vp = cam?.viewport;
+  // Apply the stored pushes to the pin DOM nodes. Cheap: value-guarded style
+  // writes only; runs on push arrival, row changes, resize, and heal ticks.
+  const apply = () => {
     const { w, h } = sizeRef.current;
-    const enabled = new Map<string, boolean>();
     for (const row of rowsRef.current) {
       const el = pinRefs.current.get(row.key);
       if (!el) continue;
-      if (!enabled.has(row.entity)) {
-        enabled.set(row.entity, we3dEntityAbsoluteEnabled(row.entity) === 1);
+      const push = posRef.current.get(row.entity);
+      const vp = push?.viewport;
+      const pos = push?.tags.find((t) => t.node === row.tag.node);
+      if (!pos || !vp || !(vp[2]! > 0) || !(vp[3]! > 0) || w <= 0) {
+        if (el.style.display !== "none") el.style.display = "none";
+        continue;
       }
-      const c = row.tag.center;
-      const p =
-        cam && enabled.get(row.entity) && c && vp && vp[2]! > 0 && vp[3]! > 0 && w > 0
-          ? projectPoint(cam.viewProj, cam.viewport, c[0], c[1], c[2])
-          : null;
-      // Engine viewport px -> overlay CSS px (the overlay box == canvas box).
-      const x = p ? (p.x / vp![2]!) * w : -1;
-      const y = p ? (p.y / vp![3]!) * h : -1;
-      if (!p || x < 0 || y < 0 || x > w || y > h) {
+      // Engine render-target px -> overlay CSS px.
+      const x = ((pos.x - vp[0]!) / vp[2]!) * w;
+      const y = ((pos.y - vp[1]!) / vp[3]!) * h;
+      if (x < 0 || y < 0 || x > w || y > h) {
         if (el.style.display !== "none") el.style.display = "none";
         continue;
       }
@@ -109,16 +92,28 @@ export function TagOverlay() {
       if (el.style.transform !== t) el.style.transform = t;
     }
   };
-  const placeRef = useRef(place);
-  placeRef.current = place;
+  const applyRef = useRef(apply);
+  applyRef.current = apply;
 
-  // Track the overlay's CSS box without per-frame layout reads.
+  // Engine pushes: store + apply. Arrives in the same JS task as the frame
+  // that computed the positions, so pins commit with that frame.
+  useEffect(
+    () =>
+      onWe3dTagPositions((push) => {
+        posRef.current.set(push.entity, push);
+        applyRef.current();
+      }),
+    [],
+  );
+
+  // Track the overlay's CSS box without hot-path layout reads.
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
     const update = () => {
       const r = root.getBoundingClientRect();
       sizeRef.current = { w: r.width, h: r.height };
+      applyRef.current();
     };
     update();
     const ro = new ResizeObserver(update);
@@ -126,9 +121,8 @@ export function TagOverlay() {
     return () => ro.disconnect();
   }, []);
 
-  // Slow self-heal loop: re-read tag DATA and seed empty primitives. The
-  // whole-tree discovery walk runs only until it finds something — after
-  // that each tick is one stored-string property read per primitive.
+  // Self-heal loop: seed empty primitives, re-read tag lists, and drop
+  // stale positions of disabled primitives (their pushes just stop).
   useEffect(() => {
     let cancelled = false;
     const tick = () => {
@@ -139,16 +133,19 @@ export function TagOverlay() {
         }
         const next: TagRow[] = [];
         for (const entity of primsRef.current) {
-          // Engine tags are session-transient (nothing persists a level back
-          // to the .vpk): a primitive whose tags_json has never been written
-          // this session gets the app's seed set (tagSeeds.ts). Empty STRING
-          // means never-written; an authored-but-empty list reads as
-          // {"tags":[]} and is respected, not clobbered.
+          // Engine tags are session-transient: a primitive whose tags_json
+          // has never been written this session gets the app's seed set.
+          // Empty STRING means never-written; an authored-but-empty list
+          // reads as {"tags":[]} and is respected, not clobbered.
           if (
             TAG_SEEDS[entity] &&
             we3dEntityGetProperty(entity, "tags_json") === ""
           ) {
             we3dCapi()?.EntitySetProperty(entity, "tags", { tags: TAG_SEEDS[entity] });
+          }
+          if (we3dEntityAbsoluteEnabled(entity) !== 1) {
+            posRef.current.delete(entity); // stale coordinates must not linger
+            continue;
           }
           for (const tag of readTags(entity)) {
             if (!tag.center) continue;
@@ -158,58 +155,28 @@ export function TagOverlay() {
           }
         }
         setRows((prev) => {
-          // Cheap identity: same keys + same centers means same render output.
+          // Cheap identity: same keys + same labels means same render output.
           if (
             prev.length === next.length &&
             prev.every(
               (r, i) =>
                 r.key === next[i]!.key &&
                 r.tag.text === next[i]!.tag.text &&
-                r.tag.color === next[i]!.tag.color &&
-                String(r.tag.center) === String(next[i]!.tag.center),
+                r.tag.color === next[i]!.tag.color,
             )
           ) {
             return prev;
           }
           return next;
         });
-        // Rows changed with a static camera => no push is coming; place from
-        // the last known snapshot (next microtask, after React commits pins).
-        queueMicrotask(() =>
-          placeRef.current(latestCameraSnapshot() ?? we3dCameraViewProj()),
-        );
+        // Apply after React commits any new pins (next microtask).
+        queueMicrotask(() => applyRef.current());
       }
       window.setTimeout(tick, DATA_POLL_MS);
     };
     tick();
     return () => {
       cancelled = true;
-    };
-  }, []);
-
-  // Frame-synced placement: the engine push is the primary signal (same-task
-  // with the render that used the camera). The rAF loop stays on as a cheap
-  // safety net — it is what applies enabled-state changes when the camera is
-  // static (no push coming) and covers SDKs without the stream — but yields
-  // whenever a push handled the current frame. With nothing changing, a tick
-  // is a handful of projections and value-guarded no-op DOM checks.
-  useEffect(() => {
-    let lastPushAt = 0;
-    const off = onWe3dCameraFrame((cam) => {
-      lastPushAt = performance.now();
-      placeRef.current(cam);
-    });
-    let raf = 0;
-    const net = () => {
-      raf = requestAnimationFrame(net);
-      if (performance.now() - lastPushAt > 50) {
-        placeRef.current(latestCameraSnapshot() ?? we3dCameraViewProj());
-      }
-    };
-    raf = requestAnimationFrame(net);
-    return () => {
-      off();
-      cancelAnimationFrame(raf);
     };
   }, []);
 

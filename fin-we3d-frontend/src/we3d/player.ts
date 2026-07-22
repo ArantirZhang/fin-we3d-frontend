@@ -145,6 +145,23 @@ export function onWe3dCameraFrame(fn: (cam: CameraSnapshot) => void): () => void
   return () => cameraListeners.delete(fn);
 }
 
+//! Engine-computed tag screen positions: BimPrimitive projects its tags'
+//! world anchors in C++ while the frame renders and pushes the FINAL 2D
+//! coordinates (render-target px + the viewport to scale by) whenever the
+//! camera, its own transform, the tag list, or the node filter changed. The
+//! page applies them verbatim — no page-side projection.
+export type TagScreenPush = {
+  entity: string;
+  viewport: number[];
+  tags: { node: string; x: number; y: number }[];
+};
+const tagPosListeners = new Set<(p: TagScreenPush) => void>();
+
+export function onWe3dTagPositions(fn: (p: TagScreenPush) => void): () => void {
+  tagPosListeners.add(fn);
+  return () => tagPosListeners.delete(fn);
+}
+
 //! Fires once, after the engine's first rendered frame. Subscribing after
 //! that point invokes immediately, so a late-mounting consumer cannot miss it.
 export function onWe3dReady(fn: () => void): () => void {
@@ -282,6 +299,23 @@ export function bootPlayer(canvas: HTMLCanvasElement, params: PlayerParams): Pro
           ready = true;
           for (const fn of readyListeners) fn();
           readyListeners.clear();
+        },
+        BimTagPositions: (_aModule: NiModule, payload: string) => {
+          // Hot path (one call per changed frame): parse and fan out; a
+          // listener throwing must not take down the engine's render loop.
+          let push: TagScreenPush;
+          try {
+            push = JSON.parse(payload) as TagScreenPush;
+          } catch {
+            return;
+          }
+          for (const fn of tagPosListeners) {
+            try {
+              fn(push);
+            } catch (err) {
+              console.error("[we3d] tag-positions listener threw:", err);
+            }
+          }
         },
         VlkPlayerCameraFrame: (_aModule: NiModule, payload: string) => {
           // Hot path (one call per camera-changed frame): parse, store, fan

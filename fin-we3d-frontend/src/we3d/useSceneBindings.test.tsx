@@ -17,17 +17,27 @@
 // whole `bun test` process, and a file's own top-level mock always wins
 // during its own tests.
 import { afterEach, describe, expect, mock, test } from "bun:test";
-import { cleanup, renderHook, waitFor } from "@testing-library/react";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+
+import type { DataBinding } from "./dataBinding";
 
 type LoadResult = { entityId: string; json: string };
 
 let loadImpl: () => Promise<LoadResult> = () => Promise.resolve({ entityId: "cfg", json: "[]" });
+let saveImpl: (entityId: string, json: string) => Promise<void> = async () => {};
 
 mock.module("./westack", () => ({
   loadBindingsRaw: () => loadImpl(),
-  saveBindingsRaw: async () => {},
+  saveBindingsRaw: (entityId: string, json: string) => saveImpl(entityId, json),
   wsValue: async () => null,
 }));
+
+const BINDING: DataBinding = {
+  id: "b1",
+  src: { entityId: "p1", label: "Return Air Temp" },
+  target: { entity: "AHU1", property: "temp" },
+  enabled: true,
+};
 
 mock.module("./capi", () => ({
   we3dBridgeReady: () => false,
@@ -66,6 +76,46 @@ describe("useSceneBindings", () => {
       expect(result.current.loadError).not.toBeNull();
     });
     expect(result.current.loadError).toBe("westack proxy not up");
+    expect(result.current.bindings).toEqual([]);
+  });
+
+  test("saveAll commits bindings only after a successful write", async () => {
+    loadImpl = () => Promise.resolve({ entityId: "cfg", json: "[]" });
+    saveImpl = async () => {};
+
+    const { result } = renderHook(() => useSceneBindings());
+    await waitFor(() => {
+      expect(result.current.loadError).toBeNull();
+    });
+
+    await act(async () => {
+      await result.current.saveAll([BINDING]);
+    });
+
+    expect(result.current.bindings).toEqual([BINDING]);
+  });
+
+  test("a failed saveAll leaves bindings unchanged (state committed after the write, not before)", async () => {
+    loadImpl = () => Promise.resolve({ entityId: "cfg", json: "[]" });
+    saveImpl = async () => {
+      throw new Error("502 westack down");
+    };
+
+    const { result } = renderHook(() => useSceneBindings());
+    await waitFor(() => {
+      expect(result.current.loadError).toBeNull();
+    });
+
+    let caught: unknown = null;
+    await act(async () => {
+      try {
+        await result.current.saveAll([BINDING]);
+      } catch (err) {
+        caught = err;
+      }
+    });
+
+    expect(caught).not.toBeNull();
     expect(result.current.bindings).toEqual([]);
   });
 });

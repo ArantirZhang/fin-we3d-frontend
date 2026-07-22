@@ -24,6 +24,11 @@ export async function proxyWestack(
     return new Response("westack proxy: WESTACK_TOKEN is not set", { status: 503 });
   }
 
+  const method = req.method.toUpperCase();
+  if (!["GET", "POST", "PUT"].includes(method)) {
+    return new Response(`westack proxy: method ${method} not allowed`, { status: 405 });
+  }
+
   const rest = pathname.slice(PREFIX.length); // "api/..."
   const target = `${env.url.replace(/\/$/, "")}/${rest}${search}`;
 
@@ -32,7 +37,6 @@ export async function proxyWestack(
   const ct = req.headers.get("content-type");
   if (ct) headers.set("content-type", ct);
 
-  const method = req.method.toUpperCase();
   const body = method === "GET" || method === "HEAD" ? undefined : await req.arrayBuffer();
 
   let upstream: Response;

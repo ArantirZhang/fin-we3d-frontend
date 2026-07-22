@@ -37,7 +37,6 @@ export function useSceneBindings() {
   }, []);
 
   const saveAll = useCallback(async (next: DataBinding[]) => {
-    setBindings(next);
     // Narrow into a local — a ref's `.current` is not narrowed across the await,
     // so `saveBindingsRaw(cfgId.current, …)` would be `string | null` to tsc.
     let id = cfgId.current;
@@ -47,6 +46,7 @@ export function useSceneBindings() {
       cfgId.current = id;
     }
     await saveBindingsRaw(id, JSON.stringify(next));
+    setBindings(next); // only after the write succeeds — a failed save leaves the list unchanged
   }, []);
 
   useEffect(() => { void reload(); }, [reload]);

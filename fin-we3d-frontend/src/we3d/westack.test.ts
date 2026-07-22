@@ -48,6 +48,20 @@ describe("westack client", () => {
     ]);
   });
 
+  test("wsChildren hides the we3dBindings config entity from the tree", async () => {
+    stub({
+      "GET /westack/api/entities/dc/children": {
+        items: [
+          { id: "f1", name: "f1", properties: { dis: "Floor3" }, markers: ["floor"] },
+          { id: "cfg", name: "we3d-scene-bindings", properties: {}, markers: ["we3dBindings"] },
+        ],
+      },
+    });
+    expect(await wsChildren("dc")).toEqual([
+      { id: "f1", name: "Floor3", markers: ["floor"], hasValue: false },
+    ]);
+  });
+
   test("wsValue reads the decoded value", async () => {
     stub({ "GET /westack/api/entities/p1/value": { id: "p1", property: "value", value: 36.7 } });
     expect(await wsValue("p1")).toBe(36.7);

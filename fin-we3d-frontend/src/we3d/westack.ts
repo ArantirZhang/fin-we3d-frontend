@@ -35,7 +35,7 @@ export async function wsRoots(): Promise<WsRow[]> {
 
 export async function wsChildren(id: string): Promise<WsRow[]> {
   const { items } = (await getJson(`/entities/${encodeURIComponent(id)}/children`)) as { items: RawEntity[] };
-  return items.map(toRow);
+  return items.filter((e) => !(e.markers ?? []).includes("we3dBindings")).map(toRow);
 }
 
 export async function wsValue(id: string): Promise<number | string | boolean | null> {

@@ -40,7 +40,7 @@ describe("proxyWestack", () => {
     expect(await res?.json()).toEqual({ items: [] });
   });
 
-  test("forwards method and body for a PATCH", async () => {
+  test("forwards method and body for a PUT", async () => {
     let seenMethod = "";
     let seenBody = "";
     const stub = async (_input: string | URL | Request, init?: RequestInit) => {
@@ -50,15 +50,30 @@ describe("proxyWestack", () => {
     };
     await proxyWestack(
       new Request("http://app/westack/api/entities/e1", {
-        method: "PATCH",
+        method: "PUT",
         body: JSON.stringify({ properties: { bindings: "[]" } }),
         headers: { "content-type": "application/json" },
       }),
       ENV,
       stub,
     );
-    expect(seenMethod).toBe("PATCH");
+    expect(seenMethod).toBe("PUT");
     expect(JSON.parse(seenBody)).toEqual({ properties: { bindings: "[]" } });
+  });
+
+  test("405s on a method outside the GET/POST/PUT allowlist and never calls fetchImpl", async () => {
+    let calls = 0;
+    const stub = async (_input: string | URL | Request, _init?: RequestInit) => {
+      calls += 1;
+      return new Response(null, { status: 200 });
+    };
+    const res = await proxyWestack(
+      new Request("http://app/westack/api/entities/x", { method: "DELETE" }),
+      ENV,
+      stub,
+    );
+    expect(res?.status).toBe(405);
+    expect(calls).toBe(0);
   });
 
   test("502s instead of throwing when the upstream is unreachable", async () => {

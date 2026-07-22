@@ -28,6 +28,7 @@ import { resolve, sep } from "node:path";
 import bms from "./src/bms/index.html";
 import editor from "./src/editor/index.html";
 import index from "./src/index.html";
+import { proxyWestack } from "./src/we3d/westackProxy";
 
 const ROOT = import.meta.dir;
 const PLAYER_DIR = resolve(ROOT, "player");
@@ -35,6 +36,8 @@ const ASSETS_DIR = resolve(ROOT, "assets");
 const ENGINE_DIR = resolve(ROOT, "engine");
 const DATA_FALLBACK = process.env.DATA_FALLBACK; // workspace root, dev-only
 const PORT = Number(process.env.PORT ?? 9902);
+const WESTACK_URL = process.env.WESTACK_URL ?? "http://localhost:4000";
+const WESTACK_TOKEN = process.env.WESTACK_TOKEN; // knowledge:write wat_ token; server-side only
 
 const MIME: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -109,6 +112,10 @@ const server = Bun.serve({
   async fetch(req) {
     const pathname = decodeURIComponent(new URL(req.url).pathname);
     if (pathname.includes("..")) return new Response("forbidden", { status: 403 });
+
+    // westack REST proxy: /westack/api/... → ${WESTACK_URL}/api/... (server-side token)
+    const westackRes = await proxyWestack(req, { url: WESTACK_URL, token: WESTACK_TOKEN });
+    if (westackRes) return westackRes;
 
     // Service worker (Cache API layer for the .vpk — see sw.js)
     if (pathname === "/sw.js") {

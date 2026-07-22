@@ -12,7 +12,13 @@
 //     dropped call from a delivered one, which the postMessage path could not.
 //   - There is no `contentWindow` to reach through, so nothing here depends on
 //     same-origin any more.
-import { isPlayerReady, we3dCapi, type EntityProperty, type EntityRow } from "./player";
+import {
+  isPlayerReady,
+  we3dCapi,
+  type CameraSnapshot,
+  type EntityProperty,
+  type EntityRow,
+} from "./player";
 
 export type { EntityRow, EntityProperty };
 
@@ -86,4 +92,42 @@ export function we3dSetEntityProperty(name: string, key: string, value: string):
 export function we3dSendEntityMessage(msg: string, name: string, varA = "", varB = ""): void {
   const capi = we3dCapi();
   if (capi && msg in capi.MSG) capi.EntitySendMessage(capi.MSG[msg]!, name, varA, varB);
+}
+
+//! Raw string property read ("" while the bridge is down, for unknown
+//! entities, and for never-written properties — the engine does not
+//! distinguish these).
+export function we3dEntityGetProperty(name: string, key: string): string {
+  return we3dCapi()?.EntityGetProperty?.(name, key) ?? "";
+}
+
+//! Camera snapshot for page-side world→screen projection (see
+//! we3d/projection.ts). null while the bridge is down or before a level with
+//! a Camera entity has loaded.
+export function we3dCameraViewProj(): CameraSnapshot | null {
+  return we3dCapi()?.CameraViewProj?.() ?? null;
+}
+
+//! Tri-state absolute enabled: 1 = entity and every ancestor enabled,
+//! 0 = disabled somewhere in the chain, -1 = unknown entity / bridge down.
+export function we3dEntityAbsoluteEnabled(name: string): number {
+  return we3dCapi()?.EntityAbsoluteEnabled?.(name) ?? -1;
+}
+
+//! Every entity of a given class in the scene, via one whole-tree read.
+//! Empty while the bridge is down. Used by the tag overlay to find the
+//! BimPrimitives without hardcoding scene-specific names.
+export function we3dEntityNamesByClass(cls: string): string[] {
+  const tree = we3dCapi()?.EntityTree?.("") ?? null;
+  if (!tree) return [];
+  const out: string[] = [];
+  const walk = (nodes: unknown): void => {
+    if (!Array.isArray(nodes)) return;
+    for (const n of nodes as Array<{ name?: string; class?: string; children?: unknown }>) {
+      if (n && n.class === cls && typeof n.name === "string") out.push(n.name);
+      if (n) walk(n.children);
+    }
+  };
+  walk(Array.isArray(tree) ? tree : [tree]);
+  return out;
 }

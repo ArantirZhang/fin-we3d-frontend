@@ -47,16 +47,29 @@ export type EntityRow = {
 };
 export type EntityProperty = { name: string; value: string };
 
+//! Camera snapshot for page-side projection: row-vector `view * proj` (16
+//! floats) + render-target viewport, the same shape as the desktop
+//! `we3d.camera` envelope (Vlk reference.md §10f).
+export type CameraSnapshot = { viewProj: number[]; viewport: number[] };
+
 export type We3DCapi = {
   EntityChildren: (name?: string) => EntityRow[] | null;
   EntityProperties: (name: string) => EntityProperty[] | null;
   EntitySetEnabled: (name: string, enabled: number) => void;
-  EntitySetProperty: (name: string, key: string, value: string) => void;
+  EntitySetProperty: (name: string, key: string, value: unknown) => void;
   EntitySendMessage: (msg: number, name: string, varA?: unknown, varB?: unknown) => void;
   IsInitialized: () => boolean;
   Initialize: () => void;
   MSG: Record<string, number>;
   EntityGetChildren?: (name: string) => string;
+  //! Raw string property read; "" for unset/unknown (cwrap'd by Initialize).
+  EntityGetProperty?: (name: string, key: string) => string;
+  //! Whole entity subtree ({name, class, children:[...]} — array of roots for "").
+  EntityTree?: (name?: string) => unknown;
+  //! null before a level with a Camera entity has loaded.
+  CameraViewProj?: () => CameraSnapshot | null;
+  //! 1 = entity + all ancestors enabled, 0 = disabled somewhere, -1 = unknown.
+  EntityAbsoluteEnabled?: (name: string) => number;
 };
 
 type NiModule = {

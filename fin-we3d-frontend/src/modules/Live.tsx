@@ -20,6 +20,7 @@ import type { Equip } from "../dc/model";
 import { usePlant } from "../dc/plant";
 import type { Status } from "../dc/status";
 import { hallCommands, runSceneCommands } from "../scene/commands";
+import { TagOverlay } from "../scene/TagOverlay";
 import { focusEntity, useSceneSelection } from "../scene/useSceneSelection";
 import { useSceneSlot } from "../shell/sceneSlot";
 import { FloorPlan, PLAN_HALL_ID } from "../ui/FloorPlan";
@@ -50,7 +51,7 @@ export function LiveModule() {
   // the scene back to its default geometry instead of stranding it over the
   // plan. Do not hoist this div out of the conditional.
   const sceneSlot = useSceneSlot<HTMLDivElement>();
-  const { bindings, saveAll, loadError } = useSceneBindings();
+  const { bindings, saveAll, loadError, lastWrites } = useSceneBindings();
   const [bindingsOpen, setBindingsOpen] = useState(false);
 
   // 3D → UI selection. The probe on 2026-07-20 established that this scene
@@ -174,7 +175,13 @@ export function LiveModule() {
              camera drag anywhere over the viewport, including on the bar. */}
         <div style={{ position: "relative", height: "100%", minHeight: 0 }}>
           {view === "scene" ? (
-            <div ref={sceneSlot} className="scene-slot" style={{ height: "100%" }} />
+            <>
+              <div ref={sceneSlot} className="scene-slot" style={{ height: "100%" }} />
+              {/* BIM tag pins, projected over the viewport each frame. Sits
+                  under the status roll-up and never eats input (the overlay
+                  root is pointer-events: none). */}
+              <TagOverlay />
+            </>
           ) : (
             <div style={{ paddingTop: STATUSBAR_CLEARANCE }}>
               <Panel
@@ -358,6 +365,7 @@ export function LiveModule() {
       {bindingsOpen && (
         <BindingModal
           bindings={bindings}
+          lastWrites={lastWrites}
           onClose={() => setBindingsOpen(false)}
           onSave={saveAll}
         />

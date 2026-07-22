@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "bun --hot server.ts",
     "start": "NODE_ENV=production bun server.ts",
+    "build": "bun scripts/build-web.ts",
     "test": "bash scripts/bun-test.sh",
     "typecheck": "bunx tsc --noEmit",
     "build:pod": "bun scripts/build-pod.ts"
